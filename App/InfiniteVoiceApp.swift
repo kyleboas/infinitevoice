@@ -9,6 +9,7 @@ struct InfiniteVoiceApp: App {
         TextReader.buildModelIfAsked()
         Self.stayRunning()
         BannerReader.shared.start()
+        DispatchQueue.main.async { RadioPanel.shared.start() }
         DispatchQueue.main.async { Companion.shared.start() }
     }
 
@@ -22,6 +23,7 @@ struct InfiniteVoiceApp: App {
         Self.stayRunning()
         Bridge.shared.start()
         BannerReader.shared.start()
+        DispatchQueue.main.async { RadioPanel.shared.start() }
         // Tell the system our extension's voice list may have changed.
         AVSpeechSynthesisProviderVoice.updateSpeechVoices()
     }
@@ -57,6 +59,7 @@ struct ContentView: View {
     @State private var previewing: String?   // the voice being fetched
     @AppStorage(BannerReader.enabledKey) private var bannerOn = true
     @AppStorage(RadioSound.Style.key) private var radioStyle = RadioSound.Style.standard
+    @AppStorage(UnicomTraffic.Level.key) private var unicomTraffic = UnicomTraffic.Level.off
     @AppStorage(BannerReader.myVoiceKey) private var myVoice = InfiniteVoices.all[1].speaker
     @State private var bannerStatus = BannerReader.shared.status
     @State private var bannerRecent: [BannerHistory.Entry] = []
@@ -163,6 +166,27 @@ struct ContentView: View {
                     }
                     .labelsHidden()
                     .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                GridRow {
+                    Text("Unicom traffic")
+                    Picker("Unicom traffic", selection: $unicomTraffic) {
+                        ForEach(UnicomTraffic.Level.allCases, id: \.self) { l in Text(l.name).tag(l) }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help("Made-up pilots on Unicom. You only hear them; they aren't in the game.")
+                }
+            }
+
+            if bannerOn {
+                Divider()
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("AI controller")
+                        Text("Vectors, landing and taxi").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Open  \(RadioPanel.shortcut)") { RadioPanel.shared.open() }
                 }
             }
 

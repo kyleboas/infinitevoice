@@ -48,8 +48,38 @@ final class BannerReader: @unchecked Sendable {
             queue.async { [self] in
                 busy = false
                 handle(text)
+                addTraffic()
             }
         }
+    }
+
+    private var traffic = UnicomTraffic()
+    private var lastWindow = Date.distantPast   // when the game's window was last there to read
+
+    /// On Unicom, fills the silence with made-up aircraft if that is switched on in the menu.
+    private func addTraffic() {
+        guard status.hasPrefix("Reading") else {
+            if Date().timeIntervalSince(lastWindow) > 60 { traffic.stop() }   // the game was closed
+            return
+        }
+        lastWindow = Date()
+        _ = GameLink.shared.radio   // keeps the link open, to know whose calls are yours
+        guard UnicomTraffic.Level.chosen != .off, !ControllerDesk.shared.active else { traffic.stop(); return }
+        switch GameLink.shared.radio {
+        case .unicom(let code) where code != traffic.tunedTo:
+            let airport = Airport.find(code)
+            traffic.tune(to: code, airport, wind: GameLink.shared.wind)
+            if let airport, let name = traffic.station {
+                Self.atcAccent = airport.accent
+                frequency = name.lowercased()
+                speaker.switchFrequency(to: frequency)
+            }
+            NSLog("InfiniteVoice unicom: tuned to %@, runway %@", code, traffic.runway ?? "not known yet")
+        case .controller, .other: traffic.stop(); return
+        case .unicom, .unknown: break   // unknown: go by the calls in the banner
+        }
+        guard speaker.idle, let call = traffic.due(.chosen) else { return }
+        speaker.enqueue(Self.phraseology(call.text), voice: call.voice, frequency: frequency, cockpit: call.cockpit)
     }
 
     // The message on screen: its best read so far, how many reads agreed, whether it is queued.
@@ -102,22 +132,74 @@ final class BannerReader: @unchecked Sendable {
     /// Set to read the banner on the next tick (every 150 ms) even if the picture hasn't changed.
     private var readNow = false
 
-    /// Your callsign, learned from yellow calls (Infinite Flight's colour for calls to you) and
-    /// remembered, so your first call of the next flight is known too if you keep the callsign.
+    /// Your callsign, learned from yellow calls (Infinite Flight's colour for calls to you) and from
+    /// your own calls (see isMine), and remembered, so your first call of the next flight is known too if you keep the callsign.
     static var myCallsign: String? { UserDefaults.standard.string(forKey: myCallsignKey) }
     nonisolated(unsafe) private static var learnedThisRun = false
     nonisolated(unsafe) private static var candidate: String?
 
     /// The first yellow call since the app opened sets your callsign. After that a different one
     /// needs two yellow calls in a row, so one false yellow can't make another pilot "you".
-    static func learnCallsign(_ c: String) {
-        if learnedThisRun, let mine = myCallsign {
+    /// sure: from a yellow call. Otherwise it only replaces another callsign when heard twice.
+    static func learnCallsign(_ c: String, sure: Bool = true) {
+        // What you typed is better than a read that is one letter off.
+        if let t = typedCallsign, let mine = myCallsign, spokenCallsign == t, CallsignVoices.sameCallsign(c, mine) { candidate = nil; return }
+        if learnedThisRun || !sure, let mine = myCallsign {
             if CallsignVoices.sameCallsign(c, mine) { candidate = nil; return }
             guard let seen = candidate, CallsignVoices.sameCallsign(c, seen) else { candidate = c; return }
         }
         candidate = nil
         learnedThisRun = true
         UserDefaults.standard.set(c, forKey: myCallsignKey)
+    }
+
+    /// As you typed it in the AI controller's window: "Air Canada 70 Heavy".
+    private(set) static var typedCallsign: String? {
+        get { UserDefaults.standard.string(forKey: "bannerTypedCallsign") }
+        set { UserDefaults.standard.set(newValue, forKey: "bannerTypedCallsign") }
+    }
+
+    /// Your callsign as you typed it. It holds until two calls in a row show another one (one call
+    /// after the app is opened again). Empty forgets it.
+    static func typeCallsign(_ text: String) {
+        // A comma would split the call it is said in.
+        var t = text.replacingOccurrences(of: ",", with: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if !t.contains(" "), t.contains(where: \.isNumber) || t.contains("-") { t = t.uppercased() }
+        let key = callsign(t) ?? t.uppercased().filter { $0.isLetter || $0.isNumber }
+        candidate = nil
+        learnedThisRun = !key.isEmpty
+        typedCallsign = key.isEmpty ? nil : t
+        UserDefaults.standard.set(key.isEmpty ? nil : key, forKey: myCallsignKey)
+    }
+
+    /// Your callsign as it is said; nil until it is typed or heard.
+    static var spokenCallsign: String? {
+        guard let mine = myCallsign else { return nil }
+        if let t = typedCallsign, (callsign(t) ?? t.uppercased().filter { $0.isLetter || $0.isNumber }) == mine { return t }
+        return Accents.written(mine)
+    }
+
+    /// The callsign of a pilot's call that must be your own: none of the aircraft around you has it,
+    /// or one close enough to be the same misread. The game gives everyone's callsign but yours.
+    static func isMine(_ text: String, among n: GameLink.Neighbours?) -> String? {
+        guard let n, n.complete, let who = pilotSpeaking(in: text), let c = callsign(who), c.contains(where: \.isNumber) else { return nil }
+        let digits = c.filter(\.isNumber)
+        return n.callsigns.contains { o in
+            let k = callsign(o) ?? o.uppercased().filter { $0.isLetter || $0.isNumber }
+            return CallsignVoices.sameCallsign(k, c) || k.filter(\.isNumber) == digits || abs(k.count - c.count) <= 2 && Self.changes(k, c) <= 2
+        } ? nil : c
+    }
+
+    /// Letters to add, drop or swap to make one the other.
+    private static func changes(_ a: String, _ b: String) -> Int {
+        let b = Array(b)
+        var row = Array(0...b.count)
+        for (i, x) in a.enumerated() {
+            var last = row[0]
+            row[0] = i + 1
+            for j in b.indices { (last, row[j + 1]) = (row[j + 1], min(row[j + 1] + 1, row[j] + 1, last + (x == b[j] ? 0 : 1))) }
+        }
+        return row[b.count]
     }
 
     /// The callsign a call is from or to: "Heathrow Ground, Speedbird 12, …" (pilot calling),
@@ -141,7 +223,8 @@ final class BannerReader: @unchecked Sendable {
     private func commit() {
         guard !queued, !current.isEmpty else { return }
         queued = true
-        if currentYellow, let c = Self.callsignIn(current) { Self.learnCallsign(c) }
+        if currentYellow { if let c = Self.callsignIn(current) { Self.learnCallsign(c) } }
+        else if let c = Self.isMine(current, among: GameLink.shared.neighbours) { Self.learnCallsign(c, sure: false) }
         let priority = currentYellow || Self.involvesMe(current)
         // The same call read again within a few seconds (the banner blinked, a noisy read like
         // "tum left heaaling", or the "Turn Left Heading 030, N123AB" echo) is not a new call.
@@ -163,6 +246,7 @@ final class BannerReader: @unchecked Sendable {
             if let a = Airports.accent(forFacility: f) { Self.atcAccent = a }
         }
         CallWording.learn(current)
+        traffic.heard(current)
         let spoken = Self.phraseology(current)
         let id = history.add(current)
         speaker.enqueue(spoken, voice: Self.voice(for: current), frequency: frequency, first: priority,
@@ -548,10 +632,12 @@ final class BannerReader: @unchecked Sendable {
                 inRoute = true
                 let head = String(p[..<r.upperBound]), tail = String(p[r.upperBound...])
                 parts[i] = head + (isTaxiway(tail) ? spell(Substring(tail)) : tail)
-                if !isTaxiway(tail) { inRoute = false }
+                if !isTaxiway(tail), tail.range(of: #"^(\d{1,2}|Link \d{1,2}|[A-Z]{1,2}\d{1,2}[A-Z]|runway \d{1,2}[LRC]?)$"#, options: .regularExpression) == nil { inRoute = false }
                 continue
             }
             p = p.trimmingCharacters(in: .whitespaces)
+            // Said as they are: taxiway 3, Link 26, A10W (spelled later), and a runway taxied along.
+            if inRoute, p.range(of: #"^(\d{1,2}|Link \d{1,2}|[A-Z]{1,2}\d{1,2}[A-Z]|runway \d{1,2}[LRC]?)$"#, options: .regularExpression) != nil { continue }
             if inRoute, isTaxiway(p) { parts[i] = spell(Substring(p)) } else { inRoute = false }
         }
         return parts.joined(separator: ", ")
@@ -735,9 +821,9 @@ final class BannerReader: @unchecked Sendable {
     /// Heathrow), never the same as yours. American until an airport is named, and in countries
     /// there are no voices for. Ground, Tower, Approach and Departure are different people where
     /// the accent has enough voices, and who works which position differs by airport.
-    static func atcVoice() -> String {
+    static func atcVoice(_ facility: String? = nil) -> String {
         let voices = atcVoices()
-        var words = atcFacility.split(separator: " ").map(String.init)
+        var words = (facility ?? atcFacility).split(separator: " ").map(String.init)
         let position = words.popLast() ?? ""
         let slot = ["ground": 0, "tower": 1, "unicom": 1, "traffic": 1, "approach": 2, "departure": 3, "clearance": 3, "delivery": 3][position] ?? 0
         // The last word of the airport's name: "london heathrow tower" and "heathrow tower" are the same.
@@ -835,6 +921,19 @@ enum Accents {
 
     /// Every word in the airlines' names, long enough to tell apart.
     static let words = Set(airlines.flatMap { $0.0.split(separator: " ").map(String.init) }.filter { $0.count >= 4 })
+
+    /// A learned callsign ("AIRCANADA123", "CGABC") as it is written: "Air Canada 123", "C-GABC".
+    static func written(_ key: String) -> String {
+        for (name, _) in airlines.sorted(by: { $0.0.count > $1.0.count }) {
+            let joined = name.uppercased().filter { $0.isLetter || $0.isNumber }
+            if key.hasPrefix(joined), key.dropFirst(joined.count).first?.isNumber == true {
+                return name.capitalized + " " + key.dropFirst(joined.count)
+            }
+        }
+        if let m = key.wholeMatch(of: #/([A-Z]{3,})(\d{1,4}[A-Z]{0,2})/#) { return m.output.1.capitalized + " " + m.output.2 }
+        if let m = key.wholeMatch(of: #/(C|G|D|F|I)([A-Z]{4})/#) { return m.output.1 + "-" + m.output.2 }
+        return key
+    }
 
     static func group(for part: String) -> String? {
         let lower = part.lowercased()
@@ -1026,6 +1125,9 @@ final class BannerSpeaker: @unchecked Sendable {
         interrupt?.cancel()
         if start { Task.detached { await self.drain() } } else { prefetch() }
     }
+
+    /// Nothing is playing, waiting or being made ready.
+    var idle: Bool { lock.withLock { !running && prepared == nil } }
 
     /// Start generating a call read once but not confirmed yet. Only when the server is free and
     /// nothing else is waiting, so a wrong read never delays a real call by much.

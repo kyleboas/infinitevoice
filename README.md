@@ -13,7 +13,7 @@ InfiniteVoice reads each call from Infinite Flight's message banner and speaks i
 - **It keeps up with the game.** The voice starts being made the moment a call appears, and the next call is prepared while the current one plays. On a busy frequency, other aircraft's calls that have waited more than 15 seconds are skipped; calls to or from you never are.
 - **It starts and stops with Infinite Flight.** It runs only while the game is open, then frees its memory.
 
-It doesn't touch the game. Nothing is installed into or loaded into Infinite Flight. InfiniteVoice only looks at the game window, the same way a screen recording would.
+It doesn't touch the game. Nothing is installed into or loaded into Infinite Flight. InfiniteVoice only looks at the game window, the same way a screen recording would. It also reads flight data, such as your position, altitude, speed, radio station, the wind and the callsigns of aircraft near you, from Infinite Flight Connect, the game's own data link. It never sends the game a command.
 
 ## What you need
 
@@ -62,7 +62,7 @@ This build also includes an optional extension that adds the voices to the Mac's
 Click the menu bar icon:
 
 - **InfiniteVoice:** the on/off switch, with a status line below it. Turning it off stops reading the screen.
-- **Your voice:** the voice for your own calls, which is never given to anyone else. The play button lets you hear it. Your callsign is picked up from the calls addressed to you (shown in yellow), so with a new callsign, calls you make before the first one of those may use another voice.
+- **Your voice:** the voice for your own calls, which is never given to anyone else. The play button lets you hear it. Type your callsign in the AI controller's window, or let it be learned from calls addressed to you (shown in yellow) and from your own calls: with **Infinite Flight Connect** on, a callsign none of the aircraft around you has must be yours. Until it is typed or learned, the controller leaves it out of calls. When you change your callsign, your first call or two may use another voice.
 - **Model:** which AI model makes the voices. A model is downloaded the first time you pick it; the current one keeps speaking until the new one is ready.
   - **Pocket TTS (faster)** is the default. Calls usually start within a second, even on battery, and it uses the least memory.
   - **Qwen3-TTS (slower)** is the model used up to version 1.5. It needs a 1.6 GB download and about 3 GB of memory, and long calls can start several seconds late or pause between phrases while the game is busy, especially in Low Power Mode.
@@ -72,6 +72,18 @@ Click the menu bar icon:
   - **Noisy** is more like an old radio or a scanner: hiss and a burst of static on every call, with the same sounds behind some voices.
   - **Original (no noise)** only narrows the voice, as in versions up to 1.6.2.
   - **Off** plays the voices as they are.
+- **Unicom traffic:** made-up pilots to keep you company where there is no controller. Off by default; choose **Light** (up to two aircraft) or **Busy** (up to four).
+  - They taxi, depart, fly circuits and land on the runway real pilots are calling, with registrations and accents from the country you're in. Airliners join in at airports with airline service, or once a flight number has been heard there.
+  - They start a few seconds after you tune to an airport's Unicom, on the runway that suits the wind, and stop when you tune away. This needs **Infinite Flight Connect** switched on in the game's settings.
+  - Without Connect they start once a call on Unicom (yours or another pilot's) names a runway, and stop when a call names another frequency, or after 15 minutes without a real call.
+  - Real calls come first: a made-up aircraft waits while you use the runway, and goes around if you call final or departure ahead of it.
+  - **You only hear them.** They aren't in the game, on the map or in the banner.
+- **AI controller:** a controller just for you. It talks and you fly; it never controls the aircraft. It needs **Infinite Flight Connect** switched on in the game's settings. Press **⌃⌥A** (Control-Option-A) in the game, or **Open** in the menu, for a small panel that floats over the game. It shows the last instruction and a numbered list of what you can ask for at that moment: press the number, and the keyboard goes back to the game, or click it. Drag the panel where you like; **⌃⌥A** again closes it, and **Esc** only gives the keyboard back. Type your callsign once and it is remembered. The rest is filled in: it takes the airport you're at, your flight plan's destination, or the one you just left while the destination is still over 100 nm away, and the best runway for the wind. You can pick others.
+  - **Vectors to land** (in the air, within 100 nm): headings and altitudes to the final approach course, the approach clearance (ILS, RNAV or visual, as you choose), the landing clearance with the wind, and then taxi to parking. Choose **Going around** or just climb away, and you are brought back for another approach. You can change the runway or approach on the way.
+  - **Taxi to runway** and **Taxi to parking** (on the ground): a route by taxiway name, holding short of and crossing runways on the way, then takeoff clearance and the handover to departure. Type a gate, or leave it empty for the nearest parking. If you leave the route you get a new one, and you can ask for one.
+  - Your requests and readbacks are spoken in your voice. **Say again** repeats the last instruction. **Cancel request** ends it.
+  - It ends when you tune to a real controller, and Unicom traffic pauses while it is talking to you.
+  - **What it can't do:** it doesn't see other aircraft. It doesn't know which approaches a runway really has, or published procedures. It keeps you above the terrain using a coarse map, so look out of the window too. Where OpenStreetMap has no taxiway names, you taxi at your discretion. For use in the simulator only.
 - **Waiting calls:** calls read but not yet spoken. Each one disappears as soon as it has been spoken.
 
 It's normal for macOS to show the purple screen-recording icon in the menu bar while Infinite Flight is open. Only the Infinite Flight window is captured, and only a strip at the top where the banner appears. The images are read on your Mac and thrown away. Nothing is recorded, saved or sent anywhere.
@@ -85,7 +97,7 @@ The text of a call is kept only until it has been spoken, then deleted. It is ne
 3. A call is spoken once two separate reads agree, about half a second after it appears. Cockpit labels and menus are ignored, because radio calls are sentences split by commas. Re-reads of a call already spoken are skipped.
 4. The call is rewritten in radio phraseology, given a voice by callsign and accent, and sent to the local voice server (`server/server.py`, port 8822). The server streams the speech back as it's generated, usually starting within a second. If the game leaves the graphics chip too busy to keep up, a long call is spoken phrase by phrase, waiting at its natural pauses, instead of staying silent until all of it is ready.
 
-Everything runs on your Mac. No account is needed, and no internet connection after the voice model has downloaded.
+Everything runs on your Mac. No account is needed, and no internet connection after the voice model has downloaded, with one exception: the first time you use the AI controller at an airport, its taxiways are downloaded from OpenStreetMap (the request holds only the airport's position) and kept for a month.
 
 **Performance:** the app uses about 6% of one CPU core while reading the banner. Speech generation uses the graphics chip for one to five seconds per call.
 
@@ -123,6 +135,9 @@ This removes the app, the command, and its settings and logs. The downloaded mod
 - **Most other voice clips** (those whose `source` in `voices.json` names them): from the [Edinburgh International Accents of English Corpus](https://huggingface.co/datasets/edinburghcstr/edacc) (EdAcc, Sanabria et al., 2023, University of Edinburgh) and the [AppTek Call-Center Dialogues](https://huggingface.co/datasets/apptek-com/apptek_callcenter_dialogues) (AppTek), both licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were shortened, resampled to 24 kHz and levelled, and the changed clips are shared under the same licence.
 - **The remaining voice clips** (`server/voices/`): from the [Speech Accent Archive](https://accent.gmu.edu) (Weinberger, S., George Mason University), licensed [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/). They may only be used non-commercially, with credit to the archive, and shared under the same licence.
 - **Tower background talk** (`App/tower-room.m4a`): made with Pocket TTS from the American, Canadian, British, Irish and Australian voice clips above, under the same terms as those clips.
+- **Taxiways:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/). Downloaded per airport, not included here.
+- **Airports and runways** (`App/runways.tsv`): from [OurAirports](https://ourairports.com/data/), public domain.
+- **Terrain** (`App/terrain.bin`): made from [NOAA ETOPO1](https://www.ncei.noaa.gov/products/etopo-global-relief-model), public domain.
 - **Pocket TTS model:** by [Kyutai](https://huggingface.co/kyutai/pocket-tts), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), in the [MLX version](https://huggingface.co/mlx-community/pocket-tts). It's downloaded the first time it runs, not included here.
 - **Qwen3-TTS model** (optional): by the Qwen team, under its own licence (Apache 2.0). It's downloaded if you pick it.
 
