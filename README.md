@@ -16,7 +16,6 @@ It doesn't touch the game. Nothing is installed into or loaded into Infinite Fli
 ## What you need
 
 - **A Mac with Apple silicon** (M1 or later) and macOS 14 or later. The voice model runs on the Mac's graphics chip.
-- **Infinite Flight for Mac.**
 - **About 3 GB of free memory** while flying (2 GB while idle, more while speaking), and about 2 GB of disk for the model.
 
 ## Install
