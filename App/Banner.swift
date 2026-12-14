@@ -1,0 +1,762 @@
+import AVFoundation
+import CoreML
+import Foundation
+import ScreenCaptureKit
+import Vision
+import os
+
+/// Reads the message banner Infinite Flight shows at the top of its window and speaks each
+/// new message with a Qwen voice. Nothing touches the game: it only captures the top strip
+/// of the game's window (Screen Recording permission) and reads the text with Apple's
+/// on-device text recognition. With the game's ATC volume at zero, only our voices are heard.
+final class BannerReader: @unchecked Sendable {
+    static let shared = BannerReader()
+    private let log = Logger(subsystem: "com.kyleboas.qwenvoice", category: "banner")
+    private let queue = DispatchQueue(label: "banner")
+    private var timer: DispatchSourceTimer?
+    private var busy = false
+    private(set) var status = "Off" {
+        didSet { if status != oldValue { NSLog("InfiniteVoice banner: %@", status) } }
+    }
+    private var lastLogged = ""
+    let speaker = BannerSpeaker()
+
+    static let enabledKey = "bannerReaderEnabled"
+    static let atcVoiceKey = "bannerATCVoice"
+    static let myCallsignKey = "bannerMyCallsign"
+    static let myVoiceKey = "bannerMyVoice"
+    static var myVoice: String { UserDefaults.standard.string(forKey: myVoiceKey) ?? InfiniteVoices.all[1].speaker }
+
+    var enabled: Bool { UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true }
+
+    func start() {
+        queue.async { [self] in
+            guard timer == nil else { return }
+            NSLog("InfiniteVoice banner: reader started (enabled=%d)", enabled ? 1 : 0)
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now() + 1, repeating: .milliseconds(150))
+            t.setEventHandler { [weak self] in self?.tick() }
+            t.resume()
+            timer = t
+        }
+    }
+
+    private func tick() {
+        guard enabled, !busy else { return }
+        busy = true
+        Task {
+            let text = await readBanner()
+            queue.async { [self] in
+                busy = false
+                handle(text)
+            }
+        }
+    }
+
+    // The message on screen: its best read so far, how many reads agreed, whether it is queued.
+    private var current = ""
+    private var agreeing = 0
+    private var queued = false
+    private var currentYellow = false   // shown in yellow: a call addressed to you
+    private var lastYellow = false      // whether the latest read was yellow
+    private var lastRadioAt = Date.distantPast
+    private var recent: [(text: String, at: Date)] = []   // calls already queued, to skip re-reads of them
+
+    /// Each message is caught from its first read, so a banner that fades quickly is not lost.
+    /// Later reads of the same banner replace it with a fuller read; it is queued once two reads
+    /// agree, or as soon as the banner changes or clears. Queued messages wait until spoken.
+    private func handle(_ text: String?) {
+        guard let text else { return }
+        if text != lastLogged { NSLog("InfiniteVoice banner text: [%@]", text); lastLogged = text }
+        guard Self.looksLikeRadioCall(text) else {
+            // Banner gone (or only cockpit/menu text showing): queue what was read; forget it
+            // once no radio call has been seen for 2 s, so a repeat of it later is spoken again.
+            commit()
+            if text.isEmpty || Date().timeIntervalSince(lastRadioAt) > 2 { current = ""; agreeing = 0; queued = false }
+            return
+        }
+        lastRadioAt = Date()
+        if !current.isEmpty, Self.sameMessage(text, current) {
+            if Self.similar(text, current) { agreeing += 1 } else { agreeing = 1 }
+            if text.count >= current.count, !queued { current = text }
+            currentYellow = currentYellow || lastYellow
+            if agreeing >= 2 { commit() }
+        } else {
+            commit()
+            current = text; agreeing = 1; queued = false; currentYellow = lastYellow
+        }
+    }
+
+    private func commit() {
+        guard !queued, !current.isEmpty else { return }
+        queued = true
+        // The same call read again within a few seconds (the banner blinked, a noisy read like
+        // "tum left heaaling", or the "Turn Left Heading 030, N123AB" echo) is not a new call.
+        recent.removeAll { Date().timeIntervalSince($0.at) > 10 }
+        if let i = recent.firstIndex(where: { Self.roughlySame($0.text, current) }) {
+            recent[i].at = Date()
+            NSLog("InfiniteVoice banner skip repeat: [%@]", current)
+            return
+        }
+        recent.append((current, Date()))
+        let spoken = Self.phraseology(current)
+        NSLog("InfiniteVoice banner speak%@: [%@] as [%@]", currentYellow ? " (to you, first)" : "", current, spoken)
+        let id = history.add(current)
+        speaker.enqueue(spoken, voice: Self.voice(for: current), first: currentYellow) { [history] in history.spoken(id) }
+    }
+
+    let history = BannerHistory()
+
+    /// Same words in the same order, allowing text-recognition slips.
+    static func roughlySame(_ a: String, _ b: String) -> Bool {
+        func words(_ s: String) -> [String] {
+            s.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        }
+        let x = words(a), y = words(b)
+        // Different numbers (heading 030 / 170, 230 knots / 210) make it a different call.
+        if x.filter({ $0.allSatisfy(\.isNumber) }) != y.filter({ $0.allSatisfy(\.isNumber) }) { return false }
+        // Word order counts: "Pushback approved, tail to the north, Delta 2325" is the pilot's
+        // readback of "Delta 2325, pushback approved, tail to the north", a call of its own.
+        return close(x.joined(separator: " "), y.joined(separator: " "))
+    }
+
+    private static func close(_ a: String, _ b: String) -> Bool {
+        let x = Array(a), y = Array(b)
+        guard !x.isEmpty, !y.isEmpty else { return false }
+        var prev = Array(0...y.count), cur = [Int](repeating: 0, count: y.count + 1)
+        for i in 1...x.count {
+            cur[0] = i
+            for j in 1...y.count { cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1)) }
+            swap(&prev, &cur)
+        }
+        return Double(prev[y.count]) <= Double(max(x.count, y.count)) * 0.2
+    }
+
+    /// Infinite Flight's radio calls are sentences split by commas ("Toronto City Traffic,
+    /// N123AB, taxiing to Runway 26"). Cockpit labels, map lists and menus are not: they are
+    /// mostly capitals with no commas (VNAV, AP/YD, CLOSE KBGM), so they are never spoken.
+    static func looksLikeRadioCall(_ text: String) -> Bool {
+        let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard parts.count >= 2, text.split(separator: " ").count >= 3 else { return false }
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        let lower = letters.filter { CharacterSet.lowercaseLetters.contains($0) }
+        guard letters.count >= 8, Double(lower.count) >= Double(letters.count) * 0.3 else { return false }
+        // Only Latin letters: text recognition turns some cockpit glyphs into Cyrillic (АР).
+        return !text.unicodeScalars.contains { $0.value >= 0x0400 && $0.value <= 0x04FF }
+    }
+
+    /// Same banner if the reads are nearly equal, or one is a partial read of the other
+    /// (sliding in or fading out): most of the shorter read's words appear in the longer.
+    static func sameMessage(_ a: String, _ b: String) -> Bool {
+        if similar(a, b) { return true }
+        let words = { (s: String) in s.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) }
+        let (x, y) = a.count <= b.count ? (words(a), Set(words(b))) : (words(b), Set(words(a)))
+        guard x.count >= 2 else { return false }
+        return Double(x.filter(y.contains).count) >= Double(x.count) * 0.7
+    }
+
+    /// True when two reads are the same message (at most ~8% of characters differ).
+    static func similar(_ a: String, _ b: String) -> Bool {
+        if a.isEmpty || b.isEmpty { return false }
+        if a == b { return true }
+        let x = Array(a.lowercased()), y = Array(b.lowercased())
+        var prev = Array(0...y.count), cur = [Int](repeating: 0, count: y.count + 1)
+        for i in 1...x.count {
+            cur[0] = i
+            for j in 1...max(1, y.count) where y.count > 0 {
+                cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1))
+            }
+            swap(&prev, &cur)
+        }
+        return Double(prev[y.count]) <= max(2, Double(max(x.count, y.count)) * 0.08)
+    }
+
+    // MARK: Capture + text recognition
+
+    // One continuous capture of just the banner strip. macOS sends a frame only when the strip
+    // changes, at most 6 a second; one-off window screenshots several times a second slowed
+    // the voices about threefold.
+    private var stream: SCStream?
+    private var streamWindow: CGWindowID = 0
+    private var streamSize: CGSize = .zero
+    private var lastWindowCheck = Date.distantPast
+    private let strip = StripOutput()
+    private var readSeq = 0
+    private var lastThumb: [UInt8]?
+    private var lastText = ""
+    private var lastOCR = Date.distantPast
+
+    /// nil = game window not found (don't change state); "" = banner empty.
+    private func readBanner() async -> String? {
+        if stream == nil || !strip.running || Date().timeIntervalSince(lastWindowCheck) > 2 {
+            lastWindowCheck = Date()
+            do {
+                let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+                guard let win = content.windows
+                    .filter({ ($0.owningApplication?.bundleIdentifier ?? "").hasPrefix("com.infiniteflight") && $0.frame.height > 200 })
+                    .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height })
+                else {
+                    await stopStream()
+                    status = "Waiting for Infinite Flight"
+                    return nil
+                }
+                if stream == nil || !strip.running || win.windowID != streamWindow || win.frame.size != streamSize {
+                    await stopStream()
+                    try await startStream(win)
+                }
+            } catch {
+                NSLog("InfiniteVoice banner capture error: %@", String(describing: error))
+                status = "Needs Screen Recording permission (System Settings → Privacy & Security)"
+                log.error("banner capture failed: \(error.localizedDescription, privacy: .public)")
+                await stopStream()
+                return nil
+            }
+        }
+        status = "Reading Infinite Flight's banner"
+        // nil = no fresh read this tick. A message counts as read once two separate reads agree, so a
+        // still banner is read again after half a second (the stream sends no frames while nothing moves).
+        let due = Date().timeIntervalSince(lastOCR) >= 0.5
+        guard let (buf, seq) = strip.latest(), seq != readSeq || due else { return nil }
+        readSeq = seq
+        // Skip reading text only if the strip really looks the same, and never for more than a second
+        // (one message replaced by another of a similar length barely changes a coarse picture).
+        let thumb = Self.thumbnail(buf)
+        if let last = lastThumb, !Self.changed(thumb, last), !due { return nil }
+        lastThumb = thumb
+        lastOCR = Date()
+        (lastText, lastYellow) = recognize(buf)
+        return lastText
+    }
+
+    private func startStream(_ win: SCWindow) async throws {
+        let f = win.frame
+        let cfg = SCStreamConfiguration()
+        // The banner sits just under the title bar, centred.
+        cfg.sourceRect = CGRect(x: f.width * 0.15, y: f.height * 0.03, width: f.width * 0.70, height: f.height * 0.08)
+        cfg.width = Int(cfg.sourceRect.width * 2)
+        cfg.height = Int(cfg.sourceRect.height * 2)
+        cfg.minimumFrameInterval = CMTime(value: 1, timescale: 6)
+        cfg.pixelFormat = kCVPixelFormatType_32BGRA
+        cfg.queueDepth = 3
+        cfg.showsCursor = false
+        let s = SCStream(filter: SCContentFilter(desktopIndependentWindow: win), configuration: cfg, delegate: strip)
+        try s.addStreamOutput(strip, type: .screen, sampleHandlerQueue: strip.queue)
+        try await s.startCapture()
+        strip.running = true
+        stream = s
+        streamWindow = win.windowID
+        streamSize = f.size
+        lastThumb = nil
+        NSLog("InfiniteVoice banner: capturing strip of window %u", win.windowID)
+    }
+
+    private func stopStream() async {
+        if let s = stream { try? await s.stopCapture() }
+        stream = nil
+        strip.running = false
+        strip.reset()
+    }
+
+    /// 96×12 grey copy of the strip, to tell whether anything changed.
+    static func thumbnail(_ buf: CVPixelBuffer) -> [UInt8] {
+        // Each cell is the average of its block of pixels, so thin letters still count.
+        let w = 240, h = 16
+        var px = [UInt8](repeating: 0, count: w * h)
+        CVPixelBufferLockBaseAddress(buf, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buf, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(buf)?.assumingMemoryBound(to: UInt8.self) else { return px }
+        let bw = CVPixelBufferGetWidth(buf), bh = CVPixelBufferGetHeight(buf), row = CVPixelBufferGetBytesPerRow(buf)
+        for y in 0..<h {
+            for x in 0..<w {
+                var sum = 0, n = 0
+                for yy in stride(from: y * bh / h, to: (y + 1) * bh / h, by: 2) {
+                    for xx in stride(from: x * bw / w, to: (x + 1) * bw / w, by: 1) {
+                        let p = base + yy * row + xx * 4
+                        sum += Int(p[0]) + Int(p[1]) + Int(p[2]); n += 3
+                    }
+                }
+                px[y * w + x] = UInt8(n > 0 ? sum / n : 0)
+            }
+        }
+        return px
+    }
+
+    /// Mean brightness change per pixel (0-255).
+    /// Any part of the strip changed: a cell moved by more than a little.
+    static func changed(_ a: [UInt8], _ b: [UInt8]) -> Bool {
+        guard a.count == b.count else { return true }
+        var cells = 0
+        for i in 0..<a.count where abs(Int(a[i]) - Int(b[i])) > 10 { cells += 1; if cells >= 4 { return true } }
+        return false
+    }
+
+    static func difference(_ a: [UInt8], _ b: [UInt8]) -> Double {
+        guard a.count == b.count, !a.isEmpty else { return 255 }
+        var sum = 0
+        for i in 0..<a.count { sum += abs(Int(a[i]) - Int(b[i])) }
+        return Double(sum) / Double(a.count)
+    }
+
+    /// The text, and whether it is drawn in yellow (Infinite Flight's colour for calls to you).
+    private func recognize(_ buf: CVPixelBuffer) -> (String, Bool) {
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        // On the processor, so the graphics chip stays free for the voices and the game.
+        if let stages = try? req.supportedComputeStageDevices {
+            for (stage, devices) in stages {
+                if let cpu = devices.first(where: { if case .cpu = $0 { return true } else { return false } }) {
+                    try? req.setComputeDevice(cpu, for: stage)
+                }
+            }
+        }
+        try? VNImageRequestHandler(cvPixelBuffer: buf, options: [:]).perform([req])
+        let found = (req.results ?? []).compactMap { o in o.topCandidates(1).first.map { (o.boundingBox, $0) } }
+            .filter { $0.1.confidence >= 0.3 && Self.sentenceLike($0.1.string) }
+        let text = found.map(\.1.string).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        let yellow = found.contains { Self.isYellow(buf, $0.0) }
+        return (text, yellow)
+    }
+
+    /// A line of ordinary wording (the banner), not a cockpit label (VNAV, RADIO BRG SRC MENU).
+    static func sentenceLike(_ line: String) -> Bool {
+        let letters = line.filter(\.isLetter)
+        return letters.count >= 4 && Double(letters.filter(\.isLowercase).count) >= Double(letters.count) * 0.2
+    }
+
+    /// Of the bright (text) pixels in the box, are a good share yellow rather than white?
+    static func isYellow(_ buf: CVPixelBuffer, _ box: CGRect) -> Bool {
+        CVPixelBufferLockBaseAddress(buf, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buf, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(buf)?.assumingMemoryBound(to: UInt8.self) else { return false }
+        let w = CVPixelBufferGetWidth(buf), h = CVPixelBufferGetHeight(buf), row = CVPixelBufferGetBytesPerRow(buf)
+        let x0 = max(0, Int(box.minX * CGFloat(w))), x1 = min(w, Int(box.maxX * CGFloat(w)))
+        let y0 = max(0, Int((1 - box.maxY) * CGFloat(h))), y1 = min(h, Int((1 - box.minY) * CGFloat(h)))
+        var bright = 0, yellow = 0
+        for y in stride(from: y0, to: y1, by: 2) {
+            for x in stride(from: x0, to: x1, by: 2) {
+                let p = base + y * row + x * 4
+                let b = Int(p[0]), g = Int(p[1]), r = Int(p[2])
+                guard max(r, g, b) > 170 else { continue }
+                bright += 1
+                if r > 170, g > 140, b < 120, r - b > 90 { yellow += 1 }
+            }
+        }
+        return yellow >= 15 && Double(yellow) >= Double(bright) * 0.2
+    }
+
+    // MARK: Radio phraseology
+
+    private static let digitWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "niner"]
+    private static let letterWords: [Character: String] = [
+        "A": "Alfa", "B": "Brahvo"   /* written so it is said "brah", not "brev" */, "C": "Charlie", "D": "Delta", "E": "Echo", "F": "Foxtrot", "G": "Golf",
+        "H": "Hotel", "I": "India", "J": "Juliett", "K": "Kilo", "L": "Lima", "M": "Mike", "N": "November",
+        "O": "Oscar", "P": "Papa", "Q": "Quebec", "R": "Romeo", "S": "Sierra", "T": "Tango", "U": "Uniform",
+        "V": "Victor", "W": "Whiskey", "X": "X-ray", "Y": "Yankee", "Z": "Zulu"]
+
+    /// "taxi via KF, B, KE, B, C, hold short" → "taxi via Kilo Foxtrot, Bravo, Kilo Echo, Bravo, Charlie, hold short".
+    static func taxiRoute(_ text: String) -> String {
+        var parts = text.components(separatedBy: ", ")
+        var inRoute = false
+        for i in parts.indices {
+            var p = parts[i]
+            if let r = p.range(of: #"\bvia "#, options: .regularExpression) {
+                inRoute = true
+                let head = String(p[..<r.upperBound]), tail = String(p[r.upperBound...])
+                parts[i] = head + (isTaxiway(tail) ? spell(Substring(tail)) : tail)
+                if !isTaxiway(tail) { inRoute = false }
+                continue
+            }
+            p = p.trimmingCharacters(in: .whitespaces)
+            if inRoute, isTaxiway(p) { parts[i] = spell(Substring(p)) } else { inRoute = false }
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private static func isTaxiway(_ s: String) -> Bool {
+        s.range(of: #"^[A-Z]{1,2}[0-9]{0,2}$"#, options: .regularExpression) != nil
+    }
+
+    private static func digits(_ s: Substring) -> String {
+        s.compactMap { $0.wholeNumberValue.map { digitWords[$0] } }.joined(separator: " ")
+    }
+
+    private static func spell(_ s: Substring) -> String {
+        s.compactMap { c in c.isNumber ? c.wholeNumberValue.map { digitWords[$0] } : letterWords[Character(c.uppercased())] }
+            .joined(separator: " ")
+    }
+
+    /// Writes the message the way it is said on the radio: N123AB → November one two three
+    /// Alfa Bravo, Runway 15L → Runway one five left, FL350 → flight level three five zero,
+    /// 3,000 → three thousand, 121.5 → one two one point five.
+    static func phraseology(_ text: String) -> String {
+        var s = taxiRoute(text).replacingOccurrences(of: "/", with: ", ")
+        s = s.replacing(#/(?i)\bbravo\b/#) { _ in "Brahvo" }
+        s = s.replacing(#/\b(\d{1,2}[LRC]?)-(\d{1,2}[LRC]?)\b/#) { String($0.output.1) + ", " + String($0.output.2) }
+        s = s.replacing(#/(\d)\s?ft(?![A-Za-z])/#) { String($0.output.1) }
+        s = s.replacing(#/(?i)\b(\d+)\s*(kts|knts|kt|knots)\b/#) { digits($0.output.1) + " knots" }
+        s = s.replacing(#/\bVOR\b/#) { _ in "V O R" }
+        s = s.replacing(#/\bFL ?(\d{2,3})\b/#) { "flight level " + digits($0.output.1) }
+        s = s.replacing(#/\b(\d{1,3}),(\d{3})(?!\d)/#) { String($0.output.1) + String($0.output.2) }
+        // Registrations: letters and digits mixed (N123AB), or hyphenated (C-GABC).
+        s = s.replacing(#/\b[A-Z]{1,2}-[A-Z0-9]{3,5}\b/#) { spell($0.output) }
+        s = s.replacing(#/\b(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)(?![0-9]{1,2}[LRC]\b)[A-Z0-9]{3,7}\b/#) { spell($0.output) }
+        s = s.replacing(#/\b(\d{1,2})([LRC])\b/#) { m in
+            digits(m.output.1) + " " + (m.output.2 == "L" ? "left" : m.output.2 == "R" ? "right" : "center")
+        }
+        s = s.replacing(#/(?i)(altimeter|QNH)\s+(\d{2})\.?(\d{2})\b/#) { m in
+            m.output.1 + " " + digits(m.output.2) + " " + digits(m.output.3)
+        }
+        s = s.replacing(#/\b(\d+)\.(\d+)\b/#) { digits($0.output.1) + " point " + digits($0.output.2) }
+        s = s.replacing(#/\b\d+\b/#) { m in
+            let n = Int(m.output) ?? 0
+            guard n >= 1000, n % 100 == 0, !m.output.hasPrefix("0") else { return digits(m.output) }
+            let thousands = (NumberFormatter.localizedString(from: NSNumber(value: n / 1000), number: .spellOut))
+            return thousands + " thousand" + (n % 1000 > 0 ? " " + digitWords[n % 1000 / 100] + " hundred" : "")
+        }
+        return sentenceCase(s)
+    }
+
+    /// Infinite Flight writes calls in Title Case ("Remaining in the Pattern", "Departing East"),
+    /// and capitalised words get stressed. After the station called, Title Case words are lower-cased, and
+    /// the call ends with a full stop so it falls like a finished sentence.
+    static func sentenceCase(_ s: String) -> String {
+        guard let comma = s.firstIndex(of: ",") else { return s }
+        // Only Title Case words are lowered: abbreviations (ILS, VOR, RNAV, ATIS) keep their
+        // capitals, or they are read as words ("ils").
+        var rest = String(s[comma...]).replacingOccurrences(of: "'S ", with: "'s ").replacing(#/\b[A-Z][a-z]+\b/#) { $0.output.lowercased() }
+            .trimmingCharacters(in: .whitespaces)
+        if let last = rest.last, !".!?".contains(last) { rest += "." }
+        return String(s[..<comma]) + rest
+    }
+
+    // MARK: Voices
+
+    private static let facilityWords = ["ground", "tower", "approach", "departure", "center", "centre",
+                                        "unicom", "traffic", "clearance", "delivery", "atis", "radio", "control"]
+
+    /// The controller uses the voice picked in the menu. Each pilot callsign is given its own
+    /// voice the first time it is heard and keeps it from then on (saved across restarts).
+    static func voice(for text: String) -> String {
+        let atc = UserDefaults.standard.string(forKey: atcVoiceKey) ?? InfiniteVoices.all[0].speaker
+        let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let head = parts.first?.lowercased() else { return atc }
+        let pilotSpeaking = facilityWords.contains { head.hasSuffix($0) || head.contains(" \($0)") }
+        // A pilot calling ("Kennedy Ground, Delta 2325, …") or reading back ("…, Delta 2325").
+        let who = pilotSpeaking && parts.count > 1 ? parts[1] : parts.count > 1 && isSignOff(parts.last!) ? parts.last! : nil
+        guard let who, let call = callsign(who) else { return atc }
+        // Your own callsign always uses your voice, which no one else is given.
+        if let mine = UserDefaults.standard.string(forKey: myCallsignKey).flatMap(callsign),
+           CallsignVoices.sameCallsign(call, mine) { return myVoice }
+        return CallsignVoices.shared.voice(for: call, accent: Accents.group(for: who), avoiding: [atc, myVoice])
+    }
+
+    /// The end of a readback is just the callsign: "Delta 2325", "Bee Line 410 Heavy", "N456NY".
+    static func isSignOff(_ part: String) -> Bool {
+        let words = part.split(separator: " ")
+        guard (1...4).contains(words.count), let first = words.first, first.first?.isUppercase == true,
+              words.contains(where: { $0.contains(where: \.isNumber) }) else { return false }
+        let notCallsigns: Set<String> = ["runway", "heading", "taxiway", "gate", "information", "flight", "frequency",
+                                         "squawk", "contact", "maintain", "climb", "descend", "hold", "via", "altimeter"]
+        if words.contains(where: { notCallsigns.contains($0.lowercased()) }) { return false }
+        if words.count == 1 { return first.first!.isLetter && first.contains(where: \.isLetter) && first.count >= 4 }   // N456NY, not "22R"
+        return words.dropFirst().contains(where: { $0.allSatisfy(\.isNumber) || $0.contains(where: \.isNumber) && $0.count >= 3 })
+    }
+
+    /// "Delta 2041 Heavy ready for departure" → "DELTA2041"; "N123AB" → "N123AB".
+    static func callsign(_ part: String) -> String? {
+        // A registration (N123AB, C-GABC) is one word; an airline callsign is name + flight number.
+        let all = part.split(separator: " ")
+        guard let first = all.first else { return nil }
+        var words: [Substring] = [first]
+        if !first.contains(where: \.isNumber), first != first.uppercased() || first.count < 4,
+           let n = all.prefix(3).firstIndex(where: { $0.contains(where: \.isNumber) }) {
+            words = Array(all[...n])
+        }
+        let key = words.joined().uppercased().filter { $0.isLetter || $0.isNumber }
+            .replacingOccurrences(of: "HEAVY", with: "").replacingOccurrences(of: "SUPER", with: "")
+        return key.count >= 3 ? key : nil
+    }
+}
+
+/// Which accent a pilot gets: from the airline's radio callsign (Speedbird → British), or for
+/// a registration from its country prefix (N → American, G- → British, C- → Canadian).
+enum Accents {
+    private static let airlines: [(String, String)] = [
+        // American
+        ("american", "american"), ("delta", "american"), ("united", "american"), ("southwest", "american"),
+        ("jetblue", "american"), ("alaska", "american"), ("spirit", "american"), ("frontier", "american"),
+        ("hawaiian", "american"), ("allegiant", "american"), ("sun country", "american"), ("skywest", "american"),
+        ("envoy", "american"), ("brickyard", "american"), ("endeavor", "american"), ("piedmont", "american"),
+        ("fedex", "american"), ("ups", "american"), ("giant", "american"), ("cactus", "american"),
+        ("blue streak", "american"), ("waterski", "american"), ("lifeguard", "american"),
+        // Canadian
+        ("air canada", "canadian"), ("westjet", "canadian"), ("jazz", "canadian"), ("porter", "canadian"),
+        ("transat", "canadian"), ("rouge", "canadian"), ("sunwing", "canadian"), ("flair", "canadian"), ("swoop", "canadian"),
+        // British, Scottish, Irish
+        ("speedbird", "british"), ("shuttle", "british"), ("virgin", "british"), ("easy", "british"),
+        ("channex", "british"), ("tomjet", "british"), ("jersey", "british"), ("ascot", "british"), ("ascend", "british"),
+        ("loganair", "scottish"), ("logan", "scottish"),
+        ("shamrock", "irish"), ("ryanair", "irish"), ("aer lingus", "irish"), ("cityjet", "irish"),
+        // Australian, New Zealand, South African
+        ("qantas", "australian"), ("jetstar", "australian"), ("velocity", "australian"), ("rex", "australian"),
+        ("new zealand", "new_zealand"), ("springbok", "south_african"), ("airlink", "south_african"), ("safair", "south_african"),
+        // European
+        ("lufthansa", "german"), ("condor", "german"), ("eurowings", "german"), ("tuifly", "german"), ("hansa", "german"),
+        ("airfrans", "french"), ("air france", "french"), ("french bee", "french"), ("corsair", "french"),
+        ("klm", "dutch"), ("transavia", "dutch"), ("martinair", "dutch"),
+        ("iberia", "spanish"), ("vueling", "spanish"), ("europa", "spanish"), ("air nostrum", "spanish"), ("binter", "spanish"),
+        ("itarrow", "italian"), ("alitalia", "italian"), ("ita", "italian"), ("neos", "italian"), ("volotea", "italian"),
+        ("scandinavian", "swedish"), ("nor shuttle", "swedish"), ("norwegian", "swedish"), ("finnair", "swedish"),
+        // Asia, Middle East, Latin America
+        ("japan air", "japanese"), ("all nippon", "japanese"), ("japan", "japanese"),
+        ("air india", "indian"), ("ifly", "indian"), ("indigo", "indian"), ("vistara", "indian"), ("spicejet", "indian"), ("akasa", "indian"),
+        ("emirates", "arab"), ("etihad", "arab"), ("qatari", "arab"), ("saudia", "arab"), ("gulf air", "arab"),
+        ("jordanian", "arab"), ("egyptair", "arab"), ("kuwaiti", "arab"), ("oman air", "arab"), ("skydubai", "arab"), ("arabia", "arab"),
+        ("tam", "brazilian"), ("gol", "brazilian"), ("azul", "brazilian"),
+        ("aeromexico", "mexican"), ("volaris", "mexican"), ("aerobus", "mexican"), ("avianca", "mexican"), ("copa", "mexican"),
+    ].sorted { $0.0.count > $1.0.count }
+
+    private static let prefixes: [String: String] = [
+        "N": "american", "C": "canadian", "CF": "canadian", "G": "british", "EI": "irish", "VH": "australian",
+        "ZK": "new_zealand", "ZS": "south_african", "D": "german", "F": "french", "PH": "dutch", "EC": "spanish",
+        "I": "italian", "SE": "swedish", "JA": "japanese", "VT": "indian", "A6": "arab", "A7": "arab", "HZ": "arab",
+        "PR": "brazilian", "PP": "brazilian", "PT": "brazilian", "PS": "brazilian", "XA": "mexican", "XB": "mexican",
+    ]
+
+    static func group(for part: String) -> String? {
+        let lower = part.lowercased()
+        for (name, g) in airlines where lower.hasPrefix(name) {
+            let rest = lower.dropFirst(name.count)
+            if rest.isEmpty || rest.first == " " || rest.first!.isNumber { return g }
+        }
+        guard let word = part.split(separator: " ").first.map({ $0.uppercased() }) else { return nil }
+        if let dash = word.firstIndex(of: "-") { return prefixes[String(word[..<dash])] }
+        if word.first == "N", word.dropFirst().first?.isNumber == true { return "american" }
+        if word.count == 5, word.allSatisfy(\.isLetter) { return prefixes[String(word.prefix(1))] }   // GABCD, CGABC
+        return nil
+    }
+}
+
+/// Receives the strip frames; keeps only the newest complete one.
+final class StripOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
+    let queue = DispatchQueue(label: "banner.strip")
+    private let lock = NSLock()
+    private var frame: CVPixelBuffer?
+    private var seq = 0
+    var running = false
+
+    func latest() -> (CVPixelBuffer, Int)? { lock.withLock { frame.map { ($0, seq) } } }
+    func reset() { lock.withLock { frame = nil } }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen,
+              let info = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let raw = info.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
+              let px = sb.imageBuffer else { return }
+        lock.withLock { frame = px; seq += 1 }
+    }
+
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        NSLog("InfiniteVoice banner: capture stopped: %@", String(describing: error))
+        running = false
+    }
+}
+
+/// Callsign → voice, saved in UserDefaults. New callsigns get a voice no other callsign has;
+/// once all voices are taken, the callsign heard longest ago gives up its voice.
+final class CallsignVoices: @unchecked Sendable {
+    static let shared = CallsignVoices()
+    private static let key = "bannerCallsignVoices"
+    private let lock = NSLock()
+    private var map: [String: [String: Any]]   // callsign → ["voice": speaker, "seen": time]
+
+    init() { map = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: [String: Any]] ?? [:] }
+
+    /// `accent` is a voice group ("british", "irish", ...) from the airline or registration;
+    /// nil = unknown, any voice.
+    func voice(for call: String, accent: String?, avoiding reserved: Set<String>) -> String {
+        lock.withLock {
+            // Each voice also comes a little lower and a little higher ("speaker@-200" = two
+            // semitones down), so there are three times as many distinct pilots.
+            let base = InfiniteVoices.all.map(\.speaker).filter { !reserved.contains($0) }
+            let all = base + Self.pitches.flatMap { p in base.map { "\($0)@\(p)" } }
+            let group = accent.map { g in all.filter { $0.hasPrefix(g + "_") } } ?? []
+            let voices = group.isEmpty ? all : group
+            // Reuse an exact match, or a one-character text-recognition slip of a known callsign.
+            var key = call
+            if map[call] == nil, call.count >= 4,
+               let near = map.keys.first(where: { Self.sameCallsign($0, call) }) {
+                key = near
+            }
+            if let v = map[key]?["voice"] as? String, voices.contains(v) {
+                map[key]?["seen"] = Date().timeIntervalSince1970
+                save()
+                return v
+            }
+            let taken = Set(map.values.compactMap { $0["voice"] as? String })
+            // Natural pitch first while there are free voices; shifted ones after.
+            let free = voices.filter { !taken.contains($0) }
+            var v = free.filter { !$0.contains("@") }.randomElement() ?? free.randomElement()
+            // An accent group has 4 voices; when all are in use, pilots of that airline share them.
+            if v == nil, !group.isEmpty { v = group[Int(call.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }) % group.count] }
+            if v == nil, let oldest = map.min(by: { ($0.value["seen"] as? Double ?? 0) < ($1.value["seen"] as? Double ?? 0) }) {
+                v = oldest.value["voice"] as? String
+                map[oldest.key] = nil
+            }
+            let chosen = v.flatMap { voices.contains($0) ? $0 : nil } ?? voices[0]
+            map[key] = ["voice": chosen, "seen": Date().timeIntervalSince1970]
+            save()
+            NSLog("InfiniteVoice banner: callsign %@ → %@", key, chosen)
+            return chosen
+        }
+    }
+
+    private func save() { UserDefaults.standard.set(map, forKey: Self.key) }
+
+    static let pitches = [-200, 200]   // cents
+
+    /// Equal, or one character apart (a text-recognition slip) for callsigns of 4+ characters.
+    static func sameCallsign(_ a: String, _ b: String) -> Bool {
+        a == b || (a.count == b.count && a.count >= 4 && zip(a, b).filter { $0 != $1 }.count == 1)
+    }
+}
+
+/// Speaks banner messages one after another, streaming each from the Qwen server.
+/// The server applies the menu's speed and volume ("apply": true).
+final class BannerSpeaker: @unchecked Sendable {
+    private let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
+    private let pitch = AVAudioUnitTimePitch()   // shifts pitch, keeps speed
+    private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
+    private var pending: [(String, String, Bool, @Sendable () -> Void)] = []
+    private var running = false
+    private var playing: Task<Void, Never>?
+    private var playingFirst = false
+    private let lock = NSLock()
+
+    init() {
+        engine.attach(player)
+        engine.attach(pitch)
+        engine.connect(player, to: pitch, format: format)
+        engine.connect(pitch, to: engine.mainMixerNode, format: format)
+    }
+
+    /// `first`: a call to you. It goes ahead of everything waiting, and cuts off whatever other
+    /// call is playing, so it is heard straight away.
+    func enqueue(_ text: String, voice: String, first: Bool = false, spoken: @escaping @Sendable () -> Void = {}) {
+        lock.lock()
+        let item = (text, voice, first, spoken)
+        if first { pending.insert(item, at: pending.firstIndex { !$0.2 } ?? pending.count) } else { pending.append(item) }
+        let start = !running
+        running = true
+        let interrupt = first && !start && !playingFirst ? playing : nil
+        lock.unlock()
+        interrupt?.cancel()
+        if start { Task.detached { await self.drain() } }
+    }
+
+    private func next() -> (String, String, Bool, @Sendable () -> Void)? {
+        lock.withLock {
+            if pending.isEmpty { running = false; playing = nil; return nil }
+            return pending.removeFirst()
+        }
+    }
+
+    private func drain() async {
+        while let (text, voice, first, spoken) = next() {
+            let t = Task { await self.speak(text, voice: voice) }
+            lock.withLock { playing = t; playingFirst = first }
+            await t.value
+            spoken()
+        }
+    }
+
+    private func speak(_ text: String, voice named: String) async {
+        let bits = named.split(separator: "@")
+        let voice = String(bits[0])
+        pitch.pitch = bits.count > 1 ? Float(bits[1]) ?? 0 : 0
+        var req = URLRequest(url: InfiniteVoices.speakURL)
+        req.httpMethod = "POST"
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["text": text, "voice": voice, "apply": true, "radio": true])
+        guard let (bytes, _) = try? await URLSession.shared.bytes(for: req) else { return }
+        if !engine.isRunning { try? engine.start() }
+        player.play()
+        var chunk = Data()
+        var scheduled = 0
+        let done = DispatchGroup()
+        func flush(_ d: Data) {
+            let n = d.count / 4
+            guard n > 0, let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n)) else { return }
+            buf.frameLength = AVAudioFrameCount(n)
+            d.withUnsafeBytes { raw in
+                let src = raw.bindMemory(to: Float.self)
+                let dst = buf.floatChannelData![0]
+                for i in 0..<n { dst[i] = src[i] }
+            }
+            done.enter()
+            player.scheduleBuffer(buf) { done.leave() }
+            scheduled += n
+        }
+        do {
+            for try await b in bytes {
+                if Task.isCancelled { break }
+                chunk.append(b)
+                if chunk.count >= 4800 * 4 {  // 0.2 s
+                    let whole = chunk.count / 4 * 4
+                    flush(chunk.prefix(whole))
+                    chunk = Data(chunk.dropFirst(whole))
+                }
+            }
+        } catch {}
+        if Task.isCancelled { player.stop(); return }   // cut off for a call to you
+        flush(chunk.prefix(chunk.count / 4 * 4))
+        // Wait until this message has finished playing before the next one starts.
+        let node = self.player
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { c in done.notify(queue: .global()) { c.resume() } }
+        } onCancel: { node.stop() }
+    }
+}
+
+/// Recent banner messages, kept until spoken, and written to ~/Library/Logs/InfiniteVoice/banner.log.
+final class BannerHistory: @unchecked Sendable {
+    struct Entry { let id: Int; let time: Date; let text: String; var spoken: Bool }
+    private let lock = NSLock()
+    private var entries: [Entry] = []
+    private var nextID = 0
+    private let file: URL = {
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/InfiniteVoice")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("banner.log")
+    }()
+
+    var recent: [Entry] { lock.withLock { entries } }
+
+    func add(_ text: String) -> Int {
+        let id = lock.withLock {
+            nextID += 1
+            entries.append(Entry(id: nextID, time: Date(), text: text, spoken: false))
+            if entries.count > 8, let i = entries.firstIndex(where: \.spoken) { entries.remove(at: i) }
+            return nextID
+        }
+        write("heard  \(text)")
+        return id
+    }
+
+    func spoken(_ id: Int) {
+        let text = lock.withLock { () -> String? in
+            guard let i = entries.firstIndex(where: { $0.id == id }) else { return nil }
+            entries[i].spoken = true
+            return entries[i].text
+        }
+        if let text { write("spoken \(text)") }
+    }
+
+    private func write(_ line: String) {
+        let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate, .withFullTime])
+        let data = Data("\(stamp) \(line)\n".utf8)
+        if let h = try? FileHandle(forWritingTo: file) { h.seekToEndOfFile(); h.write(data); try? h.close() }
+        else { try? data.write(to: file) }
+    }
+}
