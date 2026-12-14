@@ -1,100 +1,84 @@
-#!/bin/zsh
-# Sets up InfiniteVoice on this Mac: the voice server (Python + Qwen3-TTS), the menu bar app,
-# and a small watcher that runs both only while Infinite Flight is open.
+#!/bin/sh
+# Installs (or updates) InfiniteVoice:
 #
-#   zsh install.sh                    # from the download (ready-made app, no Xcode needed)
-#   TEAM=ABCDE12345 ./install.sh     # from source: your Apple Development team ID (see README)
-set -e
-cd "${0:A:h}"
-root=$PWD
-uid=$(id -u)
-# The download comes with the app already built; the source needs Xcode to build it.
-prebuilt=0; [[ -d InfiniteVoice.app ]] && prebuilt=1
-# Files from a download are flagged by macOS; clear the flag so the app and scripts can run.
-[[ $prebuilt == 1 ]] && xattr -dr com.apple.quarantine "$root" 2>/dev/null || true
+#   curl -fsSL https://raw.githubusercontent.com/kyleboas/infinitevoice/main/install.sh | sh
+#
+# Downloads the latest release from GitHub, checks that it is notarized by Apple and signed by
+# the InfiniteVoice developer, puts InfiniteVoice.app in /Applications (or ~/Applications), and
+# links the infinitevoice command into ~/.local/bin. Running it again updates in place.
+# Building from source instead: see install-from-source.sh.
+set -eu
 
-[[ $(uname -m) == arm64 ]] || { echo "InfiniteVoice needs a Mac with Apple silicon (M1 or later)."; exit 1; }
+REPO=kyleboas/infinitevoice
+TEAM=45XN58SH64
+BUNDLE=com.kyleboas.infinitevoice
 
-if [[ $prebuilt == 0 ]]; then
-  # 1. Signing: put your team ID where the app and its extension need it.
-  current=$(awk '/DEVELOPMENT_TEAM:/ {print $2}' project.yml)
-  TEAM=${TEAM:-$current}
-  if [[ $TEAM != $current ]]; then
-    sed -i '' "s/$current/$TEAM/g" project.yml App/InfiniteVoice.entitlements Extension/InfiniteVoiceSynth.entitlements Shared/Voices.swift
-    echo "Using team $TEAM"
-  fi
-  # 2. Tools for building.
-  command -v xcodebuild >/dev/null || { echo "Install Xcode first (App Store), or use the ready-made download."; exit 1; }
-  command -v xcodegen >/dev/null || { echo "Install XcodeGen first: brew install xcodegen"; exit 1; }
+say() { printf '%s\n' "$*"; }
+fail() { printf 'InfiniteVoice: %s\n' "$*" >&2; exit 1; }
+
+[ "$(uname -s)" = Darwin ] || fail "this is a Mac app."
+[ "$(uname -m)" = arm64 ] || fail "needs a Mac with Apple silicon (M1 or later)."
+major=$(sw_vers -productVersion | cut -d. -f1)
+[ "$major" -ge 14 ] || fail "needs macOS 14 or later."
+
+# Where it goes: an existing copy's folder, else /Applications if writable, else ~/Applications.
+# (Only a copy of this app counts; a build from source has a different bundle id and is left alone.)
+ours() { [ "$(defaults read "$1/Contents/Info" CFBundleIdentifier 2>/dev/null)" = "$BUNDLE" ]; }
+if ours /Applications/InfiniteVoice.app; then dir=/Applications
+elif ours "$HOME/Applications/InfiniteVoice.app"; then dir=$HOME/Applications
+elif [ -w /Applications ] && [ ! -e /Applications/InfiniteVoice.app ]; then dir=/Applications
+elif [ ! -e "$HOME/Applications/InfiniteVoice.app" ]; then dir=$HOME/Applications; mkdir -p "$dir"
+else fail "another InfiniteVoice.app (a build from source?) is already in Applications; remove it first."
 fi
+app=$dir/InfiniteVoice.app
 
-# uv sets up Python for the voice server (it downloads its own Python; nothing else needed).
-export PATH="$HOME/.local/bin:$PATH"
-if ! command -v uv >/dev/null; then
-  echo "Installing uv (Python manager, from astral.sh)..."
-  curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh >/dev/null
+tag=$(curl -fsSL --max-time 20 "https://api.github.com/repos/$REPO/releases/latest" |
+  sed -n 's/^  "tag_name": "\([^"]*\)".*/\1/p' | head -n 1)
+[ -n "$tag" ] || fail "couldn't find the latest release on GitHub."
+want=${tag#v}
+have=$(defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || true)
+if [ "$have" = "$want" ]; then
+  say "InfiniteVoice $have is already the latest version."
+  exit 0
 fi
-# 3. Voice server: Python environment and the Qwen3-TTS model (about 1 GB, downloaded once).
-if [[ ! -x server/.venv/bin/python ]]; then
-  uv venv -q --seed --python 3.12 server/.venv
-fi
-uv pip install -q --python server/.venv/bin/python -r server/requirements.txt
-echo "Downloading the voice model (first time only)..."
-server/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit')"
+[ -n "$have" ] && say "Updating InfiniteVoice $have → $want" || say "Installing InfiniteVoice $want"
 
-# 4. Startup files for this Mac.
-mkdir -p launch ~/Library/LaunchAgents
-cat > launch/com.kyleboas.infinitevoice.server.plist <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>com.kyleboas.infinitevoice.server</string>
-  <key>ProgramArguments</key><array><string>$root/server/.venv/bin/python</string><string>$root/server/server.py</string></array>
-  <key>WorkingDirectory</key><string>$root/server</string>
-  <key>EnvironmentVariables</key><dict><key>HF_HUB_OFFLINE</key><string>1</string></dict>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>/tmp/infinitevoice.log</string>
-  <key>StandardErrorPath</key><string>/tmp/infinitevoice.log</string>
-</dict></plist>
-PLIST
-cat > launch/com.kyleboas.infinitevoice.app.plist <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>com.kyleboas.infinitevoice.app</string>
-  <key>ProgramArguments</key><array><string>$HOME/Applications/InfiniteVoice.app/Contents/MacOS/InfiniteVoice</string></array>
-  <key>KeepAlive</key><true/>
-  <key>ThrottleInterval</key><integer>5</integer>
-  <key>ProcessType</key><string>Interactive</string>
-  <key>StandardErrorPath</key><string>/tmp/infinitevoice-app.log</string>
-</dict></plist>
-PLIST
-watch=~/Library/LaunchAgents/com.kyleboas.infinitevoice.watch.plist
-cat > $watch <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>com.kyleboas.infinitevoice.watch</string>
-  <key>ProgramArguments</key><array><string>$root/launch/watch.sh</string></array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>ProcessType</key><string>Background</string>
-  <key>StandardOutPath</key><string>/tmp/infinitevoice-watch.log</string>
-  <key>StandardErrorPath</key><string>/tmp/infinitevoice-watch.log</string>
-</dict></plist>
-PLIST
+tmp=$(mktemp -d)
+mnt=$tmp/mnt
+cleanup() { hdiutil detach -quiet "$mnt" 2>/dev/null || true; rm -rf "$tmp"; }
+trap cleanup EXIT INT TERM
 
-# 5. Build the app into ~/Applications, then start the watcher.
-mkdir -p ~/Applications
-if [[ $prebuilt == 1 ]]; then
-  launchctl bootout gui/$uid/com.kyleboas.infinitevoice.app 2>/dev/null || true
-  pkill -f "InfiniteVoice.app/Contents/MacOS/InfiniteVoice$" 2>/dev/null || true
-  rm -rf ~/Applications/InfiniteVoice.app
-  ditto InfiniteVoice.app ~/Applications/InfiniteVoice.app
-  if pgrep -xq infiniteflight; then launchctl bootstrap gui/$uid launch/com.kyleboas.infinitevoice.app.plist; fi
-else
-  ./build.sh
-fi
-launchctl bootout gui/$uid/com.kyleboas.infinitevoice.watch 2>/dev/null || true
-launchctl bootstrap gui/$uid $watch
-echo "Done. Open Infinite Flight: InfiniteVoice starts with it (menu bar), and stops when it quits."
+curl -fL --progress-bar -o "$tmp/InfiniteVoice.dmg" \
+  "https://github.com/$REPO/releases/download/$tag/InfiniteVoice.dmg" ||
+  fail "couldn't download InfiniteVoice $want from GitHub."
+
+# Only install what Apple notarized and the InfiniteVoice developer signed.
+spctl -a -t open --context context:primary-signature "$tmp/InfiniteVoice.dmg" 2>/dev/null ||
+  fail "the download isn't notarized by Apple; not installing it."
+mkdir "$mnt"
+hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$tmp/InfiniteVoice.dmg"
+codesign --verify --deep --strict \
+  -R="anchor apple generic and certificate leaf[subject.OU] = \"$TEAM\"" "$mnt/InfiniteVoice.app" ||
+  fail "the download isn't signed by the InfiniteVoice developer; not installing it."
+spctl -a -t exec "$mnt/InfiniteVoice.app" 2>/dev/null || fail "macOS doesn't accept the app; not installing it."
+ditto "$mnt/InfiniteVoice.app" "$tmp/InfiniteVoice.app"
+
+# Swap it in (quitting the old copy first, which also stops its voice server).
+osascript -e "tell application id \"$BUNDLE\" to quit" >/dev/null 2>&1 || true
+sleep 2
+rm -rf "$app.old"
+[ -d "$app" ] && mv "$app" "$app.old"
+mv "$tmp/InfiniteVoice.app" "$app" || { [ -d "$app.old" ] && mv "$app.old" "$app"; fail "couldn't write to $dir."; }
+rm -rf "$app.old"
+
+# The infinitevoice command.
+mkdir -p "$HOME/.local/bin"
+ln -sf "$app/Contents/Resources/bin/infinitevoice" "$HOME/.local/bin/infinitevoice"
+
+open "$app"
+say "InfiniteVoice $want is installed in $dir."
+[ -z "$have" ] && say "Allow Screen Recording when macOS asks, then open Infinite Flight and set its ATC volume to 0."
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) say "To use the infinitevoice command, add ~/.local/bin to your PATH (e.g. in ~/.zshrc: export PATH=\"\$HOME/.local/bin:\$PATH\")." ;;
+esac

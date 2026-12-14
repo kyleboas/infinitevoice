@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds the download: one self-contained InfiniteVoice.app (menu bar app + its own Python and
-# voice server), signed, notarized and packed as dist/InfiniteVoice.dmg, which the Homebrew
-# cask (kyleboas/tap/infinitevoice) installs from the GitHub release.
+# voice server), signed, notarized and packed as dist/InfiniteVoice.dmg. install.sh (the curl
+# installer) downloads it from the GitHub release.
 #
 #   ./release.sh            # build, sign and notarize the disk image
 #   ./release.sh v1.1       # ... and publish it as a GitHub release
@@ -94,20 +94,8 @@ if [[ -n $1 ]]; then
   [[ $SIGN != - ]] || { echo "Not publishing an unsigned build."; exit 1; }
   ver=$(defaults read "$PWD/$app/Contents/Info" CFBundleShortVersionString)
   [[ v$ver == $1 ]] || { echo "Tag $1 doesn't match the app's version $ver (MARKETING_VERSION in standalone.yml)."; exit 1; }
-  gh release create "$1" $dmg --title "InfiniteVoice $1" --notes "Install or update with Homebrew: \`brew install --cask kyleboas/tap/infinitevoice\` (or \`infinitevoice update\`). Signed by Kyle Boas (Developer ID) and notarized by Apple.
+  gh release create "$1" $dmg --title "InfiniteVoice $1" --notes "Install or update: \`curl -fsSL https://raw.githubusercontent.com/kyleboas/infinitevoice/main/install.sh | sh\` (or \`infinitevoice update\`). Signed by Kyle Boas (Developer ID) and notarized by Apple.
 
 SHA-256: \`$sum\`"
 
-  # Homebrew: brew install --cask kyleboas/tap/infinitevoice
-  tap=build/homebrew-tap; rm -rf $tap
-  gh repo view kyleboas/homebrew-tap >/dev/null 2>&1 ||
-    gh repo create kyleboas/homebrew-tap --public --description "Homebrew tap for InfiniteVoice"
-  gh repo clone kyleboas/homebrew-tap $tap -- -q 2>/dev/null || { mkdir -p $tap && git -C $tap init -q -b main &&
-    git -C $tap remote add origin https://github.com/kyleboas/homebrew-tap.git }
-  mkdir -p $tap/Casks
-  sed -e 1,2d -e "s/VERSION/$ver/" -e "s/SHA256/$sum/" packaging/infinitevoice.rb > $tap/Casks/infinitevoice.rb
-  git -C $tap add Casks/infinitevoice.rb
-  git -C $tap commit -qm "infinitevoice $ver"
-  git -C $tap push -q origin HEAD:main
-  echo "Homebrew tap updated: brew install --cask kyleboas/tap/infinitevoice"
 fi

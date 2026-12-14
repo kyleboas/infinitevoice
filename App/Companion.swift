@@ -67,8 +67,8 @@ final class Companion: ObservableObject {
         }.resume()
     }
 
-    /// Runs `infinitevoice update` on its own: it upgrades through Homebrew, then quits this app
-    /// and opens the new one.
+    /// Runs `infinitevoice update` on its own: it downloads the new release, quits this app and
+    /// opens the new one.
     func installUpdate() {
         guard let res = Bundle.main.resourceURL else { return }
         updating = true
