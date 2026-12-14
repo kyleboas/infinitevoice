@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds the download: one self-contained InfiniteVoice.app (menu bar app + its own Python and
-# voice server), signed, notarized and packed as dist/InfiniteVoice.dmg. Nothing to install:
-# people drag it to Applications.
+# voice server), signed, notarized and packed as dist/InfiniteVoice.dmg, which the Homebrew
+# cask (kyleboas/tap/infinitevoice) installs from the GitHub release.
 #
 #   ./release.sh            # build, sign and notarize the disk image
 #   ./release.sh v1.1       # ... and publish it as a GitHub release
@@ -94,7 +94,7 @@ if [[ -n $1 ]]; then
   [[ $SIGN != - ]] || { echo "Not publishing an unsigned build."; exit 1; }
   ver=$(defaults read "$PWD/$app/Contents/Info" CFBundleShortVersionString)
   [[ v$ver == $1 ]] || { echo "Tag $1 doesn't match the app's version $ver (MARKETING_VERSION in standalone.yml)."; exit 1; }
-  gh release create "$1" $dmg --title "InfiniteVoice $1" --notes "Open InfiniteVoice.dmg and drag InfiniteVoice to Applications. Signed by Kyle Boas (Developer ID) and notarized by Apple.
+  gh release create "$1" $dmg --title "InfiniteVoice $1" --notes "Install or update with Homebrew: \`brew install --cask kyleboas/tap/infinitevoice\` (or \`infinitevoice update\`). Signed by Kyle Boas (Developer ID) and notarized by Apple.
 
 SHA-256: \`$sum\`"
 

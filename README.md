@@ -20,20 +20,16 @@ It doesn't touch the game. Nothing is installed into or loaded into Infinite Fli
 
 ## Install
 
-1. **Download** `InfiniteVoice.dmg` from the latest release on the [Releases](../../releases) page.
-2. **Open it and drag InfiniteVoice onto Applications.** Then open InfiniteVoice from Applications once.
-   - The app is signed with a Developer ID and notarized by Apple, so macOS opens it without warnings. Nothing else is installed: Python, the voice server and the voices are all inside the app.
-   - A message explains that it runs in the background. macOS asks for permission to record the screen. Click **Open System Settings** and turn on **InfiniteVoice** under **Privacy & Security → Screen & System Audio Recording**.
+1. **Install with [Homebrew](https://brew.sh):**
+
+   ```sh
+   brew install --cask kyleboas/tap/infinitevoice
+   ```
+
+   Python, the voice server and the voices are all inside the app. It's signed with a Developer ID and notarized by Apple.
+2. **Open InfiniteVoice once** from Applications. A message explains that it runs in the background, and macOS asks for permission to record the screen. Click **Open System Settings** and turn on **InfiniteVoice** under **Privacy & Security → Screen & System Audio Recording**.
 3. **Open Infinite Flight.** The InfiniteVoice icon appears in the menu bar while the game is open. The first time, it downloads the voice model (about 1.6 GB, one fixed version), which takes a few minutes.
 4. **Turn off the built-in voices.** In Infinite Flight's sound settings, set the ATC voice volume to 0. The banner still shows every call, and InfiniteVoice speaks it.
-
-**Or with Homebrew:**
-
-```sh
-brew install --cask kyleboas/tap/infinitevoice
-```
-
-Then open InfiniteVoice once from Applications, and carry on from step 2's permission prompt.
 
 InfiniteVoice opens by itself when you log in and stays hidden until Infinite Flight opens. You can turn this off under **System Settings → General → Login Items**.
 
@@ -57,7 +53,7 @@ This build also includes an optional extension that adds the voices to the Mac's
    TEAM=ABCDE12345 ./install.sh
    ```
 
-   `./release.sh v1.1` builds the signed, notarized disk image, publishes it as a release and updates the Homebrew cask in `kyleboas/homebrew-tap` (created on the first release). It needs a **Developer ID Application** certificate and a notarytool profile (`xcrun notarytool store-credentials infinitevoice-notary`). `SIGN=- ./release.sh` makes an unsigned test build. The bundled Python packages are installed from `server/requirements.lock`, where every file is pinned by its SHA-256 hash.
+   `./release.sh v1.1` builds the signed, notarized disk image, publishes it as a release (where Homebrew downloads it from) and updates the Homebrew cask in `kyleboas/homebrew-tap` (created on the first release). It needs a **Developer ID Application** certificate and a notarytool profile (`xcrun notarytool store-credentials infinitevoice-notary`). `SIGN=- ./release.sh` makes an unsigned test build. The bundled Python packages are installed from `server/requirements.lock`, where every file is pinned by its SHA-256 hash.
 
 ## Using it
 
@@ -97,11 +93,15 @@ Each voice is copied from a short clip of a real speaker reading the same paragr
   - `~/Library/Logs/InfiniteVoice/server.log`: the voice server.
   - Every banner read and every call spoken: `log stream --predicate 'process == "InfiniteVoice"'` in Terminal.
   - Source builds log to `/tmp/infinitevoice-app.log`, `/tmp/infinitevoice.log` and `/tmp/infinitevoice-watch.log`.
-- **To update:** when a new version is out, the menu shows "InfiniteVoice 1.2 is available" with an **Update** button. Or run `infinitevoice update` in Terminal (`infinitevoice version` shows what you have). Both install through Homebrew if that's how you installed it. Otherwise they download the new version from GitHub and only install it if it's signed by the same developer and notarized by Apple. The update log is `~/Library/Logs/InfiniteVoice/update.log`. From source: `git pull`, then `./install.sh`.
+- **To update:** run `infinitevoice update` (or `brew upgrade --cask infinitevoice`). When a new version is out, the menu also shows "InfiniteVoice 1.2 is available" with an **Update** button that does the same. `infinitevoice version` shows what you have. The update log is `~/Library/Logs/InfiniteVoice/update.log`. From source: `git pull`, then `./install.sh`.
 
 ## Uninstall
 
-Quit InfiniteVoice from its menu and move it from Applications to the Bin (Homebrew: `brew uninstall --cask infinitevoice`; add `--zap` to remove its settings and logs too). The downloaded model stays in `~/.cache/huggingface`; delete it there if you want the space back. Source installs: `./uninstall.sh`.
+```sh
+brew uninstall --cask infinitevoice          # add --zap to remove its settings and logs too
+```
+
+ The downloaded model stays in `~/.cache/huggingface`; delete it there if you want the space back. Source installs: `./uninstall.sh`.
 
 ## License
 
