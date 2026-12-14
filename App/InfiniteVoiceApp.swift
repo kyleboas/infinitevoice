@@ -32,6 +32,8 @@ struct ContentView: View {
     @AppStorage(BannerReader.myVoiceKey) private var myVoice = InfiniteVoices.all[1].speaker
     @State private var bannerStatus = BannerReader.shared.status
     @State private var bannerRecent: [BannerHistory.Entry] = []
+    /// The full build includes the "Qwen" system voices extension; the standalone download doesn't.
+    private let systemVoices = InfiniteVoices.socketPath != nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -43,8 +45,10 @@ struct ContentView: View {
                 Button("Quit") { NSApp.terminate(nil) }
             }
 
-            Text(Bridge.shared.running ? "Relay for the voice extension: running" : "Relay for the voice extension: failed to start")
-                .font(.callout).foregroundStyle(.secondary)
+            if systemVoices {
+                Text(Bridge.shared.running ? "Relay for the voice extension: running" : "Relay for the voice extension: failed to start")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
 
             VStack(alignment: .leading, spacing: 6) {
                 Toggle("Speak Infinite Flight's message banner", isOn: $bannerOn)
@@ -70,8 +74,10 @@ struct ContentView: View {
                 }
             }
 
-            Text("Voices registered with the system: \(installed.count) of \(InfiniteVoices.all.count)")
-                .font(.callout).foregroundStyle(.secondary)
+            if systemVoices {
+                Text("Voices registered with the system: \(installed.count) of \(InfiniteVoices.all.count)")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
 
             Picker("Voice", selection: $selected) {
                 ForEach(InfiniteVoices.all, id: \.identifier) { v in
@@ -100,13 +106,15 @@ struct ContentView: View {
                 Button(previewing ? "Loading…" : "Preview") { preview() }
                     .keyboardShortcut(.return)
                     .disabled(previewing)
-                Button("Speak through the system") { speak() }
+                if systemVoices { Button("Speak through the system") { speak() } }
                 Button("Stop") { synth.stopSpeaking(at: .immediate); Preview.shared.stop() }
             }
 
+            if systemVoices {
             Text("To use in Infinite Flight: System Settings → Accessibility → Spoken Content → System voice → Manage Voices… → pick a Qwen voice for the language, or set it as the default voice for English.")
                 .font(.footnote).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(20)
         .frame(width: 480)

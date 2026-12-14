@@ -12,3 +12,5 @@ samples/
 server/voices/*.wav
 !server/voices/aiden.wav
 !server/voices/ryan.wav
+dist/
+InfiniteVoiceStandalone.xcodeproj/

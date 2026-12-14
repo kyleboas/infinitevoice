@@ -18,28 +18,41 @@ It doesn't touch the game. Nothing is installed into or loaded into Infinite Fli
 - **A Mac with Apple silicon** (M1 or later) and macOS 14 or later. The voice model runs on the Mac's graphics chip.
 - **Infinite Flight for Mac.**
 - **About 3 GB of free memory** while flying (2 GB while idle, more while speaking), and about 2 GB of disk for the model.
-- **Xcode** (free, from the App Store), plus **Homebrew** for two small tools.
-- **A free Apple ID** added to Xcode, to sign the app. No paid developer account is needed.
 
 ## Install
 
-1. **Install the tools:**
+1. **Download** `InfiniteVoice.zip` from the latest release on the [Releases](../../releases) page. Double-click it to unzip.
+
+2. **Run the installer.** Open **Terminal**, type `zsh ` (with a space after it), drag `install.sh` from the unzipped folder onto the Terminal window, and press Return. It runs this:
 
    ```sh
-   brew install xcodegen uv
+   zsh ~/Downloads/InfiniteVoice/install.sh
    ```
 
-2. **Make a signing certificate,** if you don't have one. Open Xcode, then go to **Settings → Accounts**. Add your Apple ID, select your team, click **Manage Certificates…**, then **+ → Apple Development**.
+   The first install downloads Python and the voice model (about 1 GB) and puts the app in `~/Applications`. It takes a few minutes. Keep the unzipped folder where it is afterwards, because the voice server runs from it.
 
-3. **Find your team ID:**
+3. **Open Infinite Flight.** InfiniteVoice starts with it; look for its icon in the menu bar. macOS then asks for permission to record the screen:
+   - Click **Open System Settings**.
+   - Turn on **InfiniteVoice** under **Privacy & Security → Screen & System Audio Recording**.
+   - Quit and reopen Infinite Flight.
+
+4. **Turn off the built-in voices.** In Infinite Flight's sound settings, set the ATC voice volume to 0. The banner still shows every call, and InfiniteVoice speaks it.
+
+The download isn't signed with a paid Apple developer certificate, so macOS would normally refuse to open it. The installer clears the "downloaded from the internet" flag on the folder so it can run. Because the app isn't signed with a fixed identity, macOS may ask for screen recording permission again after you install an update.
+
+### Building from source (needs Xcode)
+
+This build also includes an optional extension that adds the voices to the Mac's own system voices.
+
+1. Install Xcode from the App Store, then run `brew install xcodegen`.
+2. Make a signing certificate: in Xcode go to **Settings → Accounts**, add your Apple ID, then **Manage Certificates… → + → Apple Development**.
+3. Find your team ID, the 10-character code after `OU=`:
 
    ```sh
    security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
    ```
 
-   The 10-character code after `OU=` is your team ID, for example `ABCDE12345`.
-
-4. **Download and install:**
+4. Clone and install:
 
    ```sh
    git clone https://github.com/kyleboas/infinitevoice.git
@@ -47,11 +60,7 @@ It doesn't touch the game. Nothing is installed into or loaded into Infinite Fli
    TEAM=ABCDE12345 ./install.sh
    ```
 
-   The first install downloads the voice model (about 1 GB) and builds the app into `~/Applications`. It takes a few minutes.
-
-5. **Open Infinite Flight.** InfiniteVoice starts with it; look for its icon in the menu bar. The first time, macOS asks for permission to record the screen. Allow it under **System Settings → Privacy & Security → Screen & System Audio Recording → InfiniteVoice**, then quit and reopen Infinite Flight.
-
-6. **Turn off the built-in voices.** In Infinite Flight's sound settings, set the ATC voice volume to 0. The banner still shows every call, and InfiniteVoice speaks it.
+   `./release.sh v1.1` builds the no-Xcode download and publishes it as a release.
 
 ## Using it
 
@@ -91,7 +100,7 @@ Each voice is copied from a short clip of a real speaker reading the same paragr
   - `/tmp/infinitevoice-app.log`: every banner read and every call spoken.
   - `/tmp/infinitevoice.log`: the voice server.
   - `/tmp/infinitevoice-watch.log`: when Infinite Flight opened and closed.
-- **After updating** (`git pull`), run `./install.sh` again.
+- **To update,** download the new release, unzip it in place of the old folder, and run `install.sh` again. From source: `git pull`, then `./install.sh`.
 
 ## Uninstall
 
