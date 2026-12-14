@@ -3,6 +3,18 @@ import SwiftUI
 
 @main
 struct InfiniteVoiceApp: App {
+#if BUNDLED
+    @StateObject private var companion = Companion.shared
+    init() {
+        BannerReader.shared.start()
+        DispatchQueue.main.async { Companion.shared.start() }
+    }
+
+    var body: some Scene {
+        MenuBarExtra("InfiniteVoice", systemImage: "waveform", isInserted: $companion.visible) { ContentView() }
+            .menuBarExtraStyle(.window)
+    }
+#else
     init() {
         Bridge.shared.start()
         BannerReader.shared.start()
@@ -14,6 +26,7 @@ struct InfiniteVoiceApp: App {
         MenuBarExtra("InfiniteVoice", systemImage: "waveform") { ContentView() }
             .menuBarExtraStyle(.window)
     }
+#endif
 }
 
 struct ContentView: View {
@@ -33,7 +46,12 @@ struct ContentView: View {
     @State private var bannerStatus = BannerReader.shared.status
     @State private var bannerRecent: [BannerHistory.Entry] = []
     /// The full build includes the "Qwen" system voices extension; the standalone download doesn't.
+#if BUNDLED
+    @ObservedObject private var companion = Companion.shared
+    private let systemVoices = false
+#else
     private let systemVoices = InfiniteVoices.socketPath != nil
+#endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -45,6 +63,16 @@ struct ContentView: View {
                 Button("Quit") { NSApp.terminate(nil) }
             }
 
+#if BUNDLED
+            if let v = companion.updateVersion {
+                HStack {
+                    Text("InfiniteVoice \(v) is available").font(.callout)
+                    Spacer()
+                    Button(companion.updating ? "Updating…" : "Update") { companion.installUpdate() }
+                        .disabled(companion.updating)
+                }
+            }
+#endif
             if systemVoices {
                 Text(Bridge.shared.running ? "Relay for the voice extension: running" : "Relay for the voice extension: failed to start")
                     .font(.callout).foregroundStyle(.secondary)

@@ -1,5 +1,5 @@
-# The menu bar app on its own (no system-voices extension), signed ad hoc so it runs on any
-# Mac without an Apple developer account. Built by release.sh.
+# The downloadable app: menu bar app + bundled Python voice server, no system-voices extension.
+# Built unsigned here; release.sh adds Python, signs everything (Developer ID) and notarizes.
 name: InfiniteVoiceStandalone
 options:
   deploymentTarget:
@@ -12,8 +12,9 @@ settings:
     SWIFT_VERSION: "5.0"
     ENABLE_HARDENED_RUNTIME: YES
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: BUNDLED
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   InfiniteVoice:
     type: application
@@ -21,8 +22,8 @@ targets:
     sources: [App, Shared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kyleboas.qwenvoice
+        PRODUCT_BUNDLE_IDENTIFIER: com.kyleboas.infinitevoice
         PRODUCT_NAME: InfiniteVoice
         INFOPLIST_FILE: App/Info.plist
-        CODE_SIGN_ENTITLEMENTS: App/Standalone.entitlements
+        CODE_SIGN_ENTITLEMENTS: App/Bundled.entitlements
         ARCHS: arm64

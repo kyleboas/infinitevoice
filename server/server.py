@@ -18,6 +18,7 @@ import select
 import socket
 import sys
 import threading
+from pathlib import Path
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -32,8 +33,19 @@ VOICES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voices")
 
 # Every voice is a copy of a real recording (voices/voices.json: reference clip + its
 # transcript). The Base model copies the voice and accent from the clip.
-print(f"loading {MODEL}", flush=True)
-model = load_model(MODEL)
+# One fixed version of the model: a later upload to the same name is never picked up unseen.
+REVISION = os.environ.get("QWENVOICE_MODEL_REVISION", "0d6bb6fe33f92d47a507e23b9148940e8366ab5b")
+print(f"loading {MODEL}@{REVISION[:12]}", flush=True)
+if os.path.isdir(MODEL):
+    model_path = MODEL
+else:
+    from huggingface_hub import snapshot_download
+    try:
+        model_path = snapshot_download(MODEL, revision=REVISION, local_files_only=True)
+    except Exception:
+        print("downloading the voice model (about 1.6 GB, first run only)", flush=True)
+        model_path = snapshot_download(MODEL, revision=REVISION)
+model = load_model(Path(model_path))
 with open(os.path.join(VOICES_DIR, "voices.json")) as f:
     VOICES = json.load(f)
 # Short (~10 s) cuts of each recording: the model re-reads the sample on every line, so a

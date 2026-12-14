@@ -142,7 +142,28 @@ final class BannerReader: @unchecked Sendable {
         let lower = letters.filter { CharacterSet.lowercaseLetters.contains($0) }
         guard letters.count >= 8, Double(lower.count) >= Double(letters.count) * 0.3 else { return false }
         // Only Latin letters: text recognition turns some cockpit glyphs into Cyrillic (АР).
-        return !text.unicodeScalars.contains { $0.value >= 0x0400 && $0.value <= 0x04FF }
+        guard !text.unicodeScalars.contains(where: { $0.value >= 0x0400 && $0.value <= 0x04FF }) else { return false }
+        // Every call names an aircraft or a facility. Printed text inside the cockpit (the
+        // "Utility Category: no acrobatic maneuvers, including spins…" placard) names neither.
+        return namesSomeone(text)
+    }
+
+    private static let notNames: Set<String> = ["runway", "heading", "gate", "taxiway", "stand", "temperature", "wind",
+        "visibility", "point", "information", "level", "altimeter", "squawk", "time", "at", "of", "and", "maintain",
+        "climb", "descend", "to", "speed", "final", "miles", "mile", "flight", "parking", "spot", "via", "approach",
+        "departure", "center", "until", "on", "in", "is", "for", "with", "than", "within", "by", "below", "above",
+        "behind", "after", "number"]
+
+    /// A callsign (Delta 2225, JetBlue 104, CX 831, N123AB, OK-KRAL), a facility (Kennedy Ground,
+    /// Toronto City Traffic) or a broadcast ("Attention all aircraft", ATIS).
+    static func namesSomeone(_ t: String) -> Bool {
+        if t.firstMatch(of: #/(?i)attention all aircraft|\bATIS\b/#) != nil { return true }
+        if t.firstMatch(of: #/\b(Traffic|Ground|Tower|Approach|Departure|Center|Centre|Clearance|Delivery|Unicom|UNICOM)\b/#) != nil { return true }
+        if t.firstMatch(of: #/\b(N\d{1,5}[A-Z]{0,2}|[A-Z0-9]{1,2}-[A-Z0-9]{3,5})\b/#) != nil { return true }
+        if t.firstMatch(of: #/^[A-Z0-9]{2} [A-Z]{2,4},/#) != nil { return true }
+        if t.firstMatch(of: #/\b[A-Z][A-Z0-9][ -]?\d{1,4}[A-Z]{0,2}\b/#) != nil, t.firstMatch(of: #/\b(FL|RA)\s?\d/#) == nil { return true }
+        for m in t.matches(of: #/\b([A-Za-z][A-Za-z]+)[ -]\d{1,5}[A-Z]{0,2}\b/#) where !notNames.contains(m.output.1.lowercased()) { return true }
+        return false
     }
 
     /// Same banner if the reads are nearly equal, or one is a partial read of the other
@@ -311,11 +332,70 @@ final class BannerReader: @unchecked Sendable {
             }
         }
         try? VNImageRequestHandler(cvPixelBuffer: buf, options: [:]).perform([req])
-        let found = (req.results ?? []).compactMap { o in o.topCandidates(1).first.map { (o.boundingBox, $0) } }
-            .filter { $0.1.confidence >= 0.3 && Self.sentenceLike($0.1.string) }
-        let text = found.map(\.1.string).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        let yellow = found.contains { Self.isYellow(buf, $0.0) }
+        let lines = (req.results ?? []).compactMap { o in o.topCandidates(1).first.map { (o.boundingBox, $0) } }
+            .filter { $0.1.confidence >= 0.3 }
+        let aspect = CGFloat(CVPixelBufferGetWidth(buf)) / CGFloat(max(1, CVPixelBufferGetHeight(buf)))
+        let found = Self.bannerPieces(lines.flatMap { Self.pieces(of: $0.1, box: $0.0, aspect: aspect) }
+            .filter { Self.sentenceLike($0.text) }, aspect: aspect)
+        let text = found.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        let yellow = found.contains { Self.isYellow(buf, $0.box) }
         return (text, yellow)
+    }
+
+    struct Piece { var text: String; var box: CGRect }
+
+    /// A recognised line split wherever there is a wide gap between words: text printed in the
+    /// cockpit can sit on the same row as the banner and be read as one line with it.
+    static func pieces(of c: VNRecognizedText, box: CGRect, aspect: CGFloat) -> [Piece] {
+        let s = c.string
+        var words: [(Range<String.Index>, CGRect)] = []
+        var i = s.startIndex
+        while i < s.endIndex {
+            guard let start = s[i...].firstIndex(where: { $0 != " " }) else { break }
+            let end = s[start...].firstIndex(of: " ") ?? s.endIndex
+            guard let r = try? c.boundingBox(for: start..<end)?.boundingBox else { return [Piece(text: s, box: box)] }
+            words.append((start..<end, r))
+            i = end
+        }
+        guard words.count > 1 else { return [Piece(text: s, box: box)] }
+        var out: [Piece] = []
+        var first = 0
+        for k in 1...words.count {
+            let split = k == words.count || (words[k].1.minX - words[k - 1].1.maxX) * aspect > 1.5 * max(words[k].1.height, words[k - 1].1.height)
+            guard split else { continue }
+            let r = words[first].0.lowerBound..<words[k - 1].0.upperBound
+            let b = words[first...(k - 1)].map(\.1).reduce(words[first].1) { $0.union($1) }
+            out.append(Piece(text: String(s[r]), box: b))
+            first = k
+        }
+        return out
+    }
+
+    /// Of everything read in the strip, the banner: the piece that names an aircraft or station,
+    /// plus text of the same size right beside or below it (a call can wrap onto a second line).
+    /// Placards, labels and screens elsewhere in the cockpit are left out.
+    static func bannerPieces(_ all: [Piece], aspect: CGFloat) -> [Piece] {
+        // Boxes are fractions of the strip's width and height; aspect (width / height) puts them in one unit.
+        guard let anchor = all.filter({ namesSomeone($0.text) }).max(by: { $0.box.height < $1.box.height }) else { return all }
+        let h = anchor.box.height
+        var kept = [anchor]
+        var grew = true
+        while grew {
+            grew = false
+            for p in all where !kept.contains(where: { $0.box == p.box && $0.text == p.text }) {
+                guard p.box.height > h * 0.7, p.box.height < h * 1.4 else { continue }
+                let near = kept.contains { k in
+                    let sameRow = abs(p.box.midY - k.box.midY) < h * 0.5
+                    let gapX = max(p.box.minX - k.box.maxX, k.box.minX - p.box.maxX) * aspect
+                    let nextRow = abs(p.box.midY - k.box.midY) < h * 1.8
+                    let overlapX = min(p.box.maxX, k.box.maxX) > max(p.box.minX, k.box.minX)
+                    return (sameRow && gapX < h * 1.5) || (nextRow && overlapX)
+                }
+                if near { kept.append(p); grew = true }
+            }
+        }
+        // Reading order: top line first (Vision measures from the bottom), left to right.
+        return kept.sorted { abs($0.box.midY - $1.box.midY) > h * 0.5 ? $0.box.midY > $1.box.midY : $0.box.minX < $1.box.minX }
     }
 
     /// A line of ordinary wording (the banner), not a cockpit label (VNAV, RADIO BRG SRC MENU).
