@@ -63,9 +63,11 @@ Click the menu bar icon:
 - **Controller voice:** the voice used for ATC.
 - **Your callsign / Your voice:** type your callsign as it appears in the game (for example `N123AB` or `Delta 2041`). Your own calls are then spoken in the voice you pick here, which is never given to anyone else.
 - **Speed and volume** for all voices.
-- **Recent messages:** the last few calls read; ✓ means it has been spoken.
+- **Waiting calls:** calls read but not yet spoken. Each one disappears as soon as it has been spoken.
 
 It's normal for macOS to show the purple screen-recording icon in the menu bar while Infinite Flight is open. Only the Infinite Flight window is captured, and only a strip at the top where the banner appears. The images are read on your Mac and thrown away. Nothing is recorded, saved or sent anywhere.
+
+The text of a call is kept only until it has been spoken, then deleted. It is never written to a log or a file.
 
 ## How it works
 
@@ -90,8 +92,8 @@ Each voice is copied from a short clip of a real speaker reading the same paragr
   - Check that the switch in the menu is on, and that Screen Recording is allowed for InfiniteVoice.
   - The menu shows a status line, such as "Waiting for Infinite Flight" or "Needs Screen Recording permission".
 - **Logs:**
-  - `~/Library/Logs/InfiniteVoice/server.log`: the voice server.
-  - Every banner read and every call spoken: `log stream --predicate 'process == "InfiniteVoice"'` in Terminal.
+  - `~/Library/Logs/InfiniteVoice/server.log`: the voice server (which voice, how long, how fast; never what was said).
+  - The app's status messages: `log stream --predicate 'process == "InfiniteVoice"'` in Terminal.
   - Source builds log to `/tmp/infinitevoice-app.log`, `/tmp/infinitevoice.log` and `/tmp/infinitevoice-watch.log`.
 - **To update:** run `infinitevoice update`, or the install command again. When a new version is out, the menu also shows "InfiniteVoice 1.2 is available" with an **Update** button that does the same. `infinitevoice version` shows what you have. After an update, macOS asks for Screen Recording permission again (the app isn't signed with an Apple certificate, so macOS sees each version as new): turn InfiniteVoice off and on again under **Privacy & Security → Screen & System Audio Recording**. The update log is `~/Library/Logs/InfiniteVoice/update.log`. From source: `git pull`, then `./install-from-source.sh`.
 

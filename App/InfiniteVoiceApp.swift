@@ -93,10 +93,9 @@ struct ContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if bannerOn, !bannerRecent.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(bannerRecent.suffix(5), id: \.id) { e in
-                            Text("\(e.spoken ? "✓" : "…") \(e.text)")
+                        ForEach(bannerRecent.prefix(5), id: \.id) { e in
+                            Text("… \(e.text)")
                                 .font(.footnote).lineLimit(1).truncationMode(.tail)
-                                .foregroundStyle(e.spoken ? .secondary : .primary)
                         }
                     }
                 }

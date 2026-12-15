@@ -171,7 +171,7 @@ public class InfiniteVoiceAudioUnit: AVSpeechSynthesisProviderAudioUnit, @unchec
     public override func synthesizeSpeechRequest(_ speechRequest: AVSpeechSynthesisProviderRequest) {
         let text = Self.plainText(fromSSML: speechRequest.ssmlRepresentation)
         let spec = InfiniteVoices.spec(for: speechRequest.voice.identifier) ?? InfiniteVoices.all[0]
-        log.info("speak [\(spec.speaker, privacy: .public)] \(text, privacy: .public)")
+        log.info("speak [\(spec.speaker, privacy: .public)] \(text.count) chars")
         let s = Stream()
         streamLock.lock()
         stream?.cancel()

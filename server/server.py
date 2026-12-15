@@ -477,7 +477,7 @@ class Handler(BaseHTTPRequestHandler):
                     pass
         else:
             first, samples = self.speak_paced(text, voice, t0, radio=bool(req.get("radio")))
-        print(f"{voice}: {text!r} first={first and round(first, 2)}s audio={samples / model.sample_rate:.1f}s total={time.time() - t0:.1f}s", flush=True)
+        print(f"{voice}: {len(text)} chars first={first and round(first, 2)}s audio={samples / model.sample_rate:.1f}s total={time.time() - t0:.1f}s", flush=True)
 
 
 if __name__ == "__main__":

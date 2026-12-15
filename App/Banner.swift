@@ -18,7 +18,6 @@ final class BannerReader: @unchecked Sendable {
     private(set) var status = "Off" {
         didSet { if status != oldValue { NSLog("InfiniteVoice banner: %@", status) } }
     }
-    private var lastLogged = ""
     let speaker = BannerSpeaker()
 
     static let enabledKey = "bannerReaderEnabled"
@@ -67,7 +66,6 @@ final class BannerReader: @unchecked Sendable {
     /// agree, or as soon as the banner changes or clears. Queued messages wait until spoken.
     private func handle(_ text: String?) {
         guard let text else { return }
-        if text != lastLogged { NSLog("InfiniteVoice banner text: [%@]", text); lastLogged = text }
         guard Self.looksLikeRadioCall(text) else {
             // Banner gone (or only cockpit/menu text showing): queue what was read; forget it
             // once no radio call has been seen for 2 s, so a repeat of it later is spoken again.
@@ -95,12 +93,10 @@ final class BannerReader: @unchecked Sendable {
         recent.removeAll { Date().timeIntervalSince($0.at) > 10 }
         if let i = recent.firstIndex(where: { Self.roughlySame($0.text, current) }) {
             recent[i].at = Date()
-            NSLog("InfiniteVoice banner skip repeat: [%@]", current)
             return
         }
         recent.append((current, Date()))
         let spoken = Self.phraseology(current)
-        NSLog("InfiniteVoice banner speak%@: [%@] as [%@]", currentYellow ? " (to you, first)" : "", current, spoken)
         let id = history.add(current)
         speaker.enqueue(spoken, voice: Self.voice(for: current), first: currentYellow) { [history] in history.spoken(id) }
     }
@@ -473,6 +469,8 @@ final class BannerReader: @unchecked Sendable {
         var s = taxiRoute(text).replacingOccurrences(of: "/", with: ", ")
         s = s.replacing(#/(?i)\bbravo\b/#) { _ in "Brahvo" }
         s = s.replacing(#/\b(\d{1,2}[LRC]?)-(\d{1,2}[LRC]?)\b/#) { String($0.output.1) + ", " + String($0.output.2) }
+        s = runways(s)
+        s = spellCallsigns(s)
         s = s.replacing(#/(\d)\s?ft(?![A-Za-z])/#) { String($0.output.1) }
         s = s.replacing(#/(?i)\b(\d+)\s*(kts|knts|kt|knots)\b/#) { digits($0.output.1) + " knots" }
         s = s.replacing(#/\bVOR\b/#) { _ in "V O R" }
@@ -495,6 +493,60 @@ final class BannerReader: @unchecked Sendable {
             return thousands + " thousand" + (n % 1000 > 0 ? " " + digitWords[n % 1000 / 100] + " hundred" : "")
         }
         return sentenceCase(s)
+    }
+
+    /// Runways are never spelled: "Runway 18L" → "Runway one eight left". The banner text is
+    /// read off the screen, so digits misread as letters are put back first (1BL → 18L,
+    /// 22l / 221 → 22L), and a designator run into the next word ("22RHOT") is split off.
+    static func runways(_ text: String) -> String {
+        let fix: [Character: Character] = ["O": "0", "o": "0", "I": "1", "l": "1", "|": "1", "B": "8", "S": "5", "Z": "2"]
+        return text.replacing(#/\b((?i:runways?|rwy))\s+([0-9OoIlBSZ|]{1,3})([LRC])?(?![a-z0-9])/#) { m in
+            let raw = String(m.output.2)
+            guard raw.first?.isNumber == true else { return String(m.output.0) }
+            var num = String(raw.map { fix[$0] ?? $0 })
+            var side = m.output.3.map(String.init)
+            if num.count == 3, side == nil, "lI1|".contains(raw.last!) { num.removeLast(); side = "L" }   // "22l" is 22L
+            guard let n = Int(num), (1...36).contains(n) else { return String(m.output.0) }
+            let word = side.map { $0 == "L" ? " left" : $0 == "R" ? " right" : " center" } ?? ""
+            let next = text[m.range.upperBound...].first
+            return m.output.1 + " " + digits(Substring(num)) + word + (next?.isLetter == true ? " " : "")
+        }
+    }
+
+    /// Callsigns are always said letter by letter: "B6 HPL" → "Bravo six Hotel Papa Lima",
+    /// "Emirates 19UP" → "Emirates one niner Uniform Papa". The airline's name stays a word.
+    static func spellCallsigns(_ text: String) -> String {
+        var parts = text.components(separatedBy: ", ")
+        guard parts.count > 1 else { return text }
+        let head = parts[0].lowercased()
+        let pilotCalling = facilityWords.contains { head.hasSuffix($0) || head.contains(" \($0)") }
+        var targets: Set<Int> = []
+        if pilotCalling { targets.insert(1) } else if looksLikeCallsign(parts[0]) { targets.insert(0) }
+        if looksLikeCallsign(parts[parts.count - 1]) { targets.insert(parts.count - 1) }
+        for i in targets {
+            let words = parts[i].split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+            var out: [String] = []
+            for (j, w) in words.enumerated() {
+                let core = w.trimmingCharacters(in: .punctuationCharacters), tail = String(w.dropFirst(core.count))
+                let hasDigit = core.contains(where: \.isNumber), hasLetter = core.contains(where: \.isLetter)
+                let afterNumber = j > 0 && words[j - 1].contains(where: \.isNumber)
+                if ["HEAVY", "SUPER"].contains(core.uppercased()) || core.isEmpty || !core.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) {
+                    out.append(w)
+                } else if hasDigit && hasLetter || afterNumber && core.count <= 4 && core == core.uppercased() && !hasDigit {
+                    out.append(spell(Substring(core.uppercased())) + tail)
+                } else {
+                    out.append(w)
+                }
+            }
+            parts[i] = out.joined(separator: " ")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    /// "Delta 2846", "Bee Line 410 Heavy", "N456NY", "B6 HPL".
+    private static func looksLikeCallsign(_ part: String) -> Bool {
+        let p = part.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        return isSignOff(p) || p.range(of: #"^[A-Z0-9]{2,3} [A-Z0-9]{1,5}( Heavy| Super)?$"#, options: .regularExpression) != nil
     }
 
     /// Infinite Flight writes calls in Title Case ("Remaining in the Pattern", "Departing East"),
@@ -687,7 +739,6 @@ final class CallsignVoices: @unchecked Sendable {
             let chosen = v.flatMap { voices.contains($0) ? $0 : nil } ?? voices[0]
             map[key] = ["voice": chosen, "seen": Date().timeIntervalSince1970]
             save()
-            NSLog("InfiniteVoice banner: callsign %@ → %@", key, chosen)
             return chosen
         }
     }
@@ -800,43 +851,31 @@ final class BannerSpeaker: @unchecked Sendable {
 }
 
 /// Recent banner messages, kept until spoken, and written to ~/Library/Logs/InfiniteVoice/banner.log.
+/// Calls waiting to be spoken, shown in the menu. Nothing is written to disk, and each call
+/// is forgotten as soon as it has been spoken.
 final class BannerHistory: @unchecked Sendable {
-    struct Entry { let id: Int; let time: Date; let text: String; var spoken: Bool }
+    struct Entry { let id: Int; let text: String }
     private let lock = NSLock()
     private var entries: [Entry] = []
     private var nextID = 0
-    private let file: URL = {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/InfiniteVoice")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("banner.log")
-    }()
+
+    init() {
+        // Older versions kept a log of every call; remove it.
+        try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/InfiniteVoice/banner.log"))
+    }
 
     var recent: [Entry] { lock.withLock { entries } }
 
     func add(_ text: String) -> Int {
-        let id = lock.withLock {
+        lock.withLock {
             nextID += 1
-            entries.append(Entry(id: nextID, time: Date(), text: text, spoken: false))
-            if entries.count > 8, let i = entries.firstIndex(where: \.spoken) { entries.remove(at: i) }
+            entries.append(Entry(id: nextID, text: text))
             return nextID
         }
-        write("heard  \(text)")
-        return id
     }
 
     func spoken(_ id: Int) {
-        let text = lock.withLock { () -> String? in
-            guard let i = entries.firstIndex(where: { $0.id == id }) else { return nil }
-            entries[i].spoken = true
-            return entries[i].text
-        }
-        if let text { write("spoken \(text)") }
-    }
-
-    private func write(_ line: String) {
-        let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate, .withFullTime])
-        let data = Data("\(stamp) \(line)\n".utf8)
-        if let h = try? FileHandle(forWritingTo: file) { h.seekToEndOfFile(); h.write(data); try? h.close() }
-        else { try? data.write(to: file) }
+        lock.withLock { entries.removeAll { $0.id == id } }
     }
 }
