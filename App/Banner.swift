@@ -98,7 +98,7 @@ final class BannerReader: @unchecked Sendable {
         recent.append((current, Date()))
         // A call naming a different facility means you changed frequency: calls still waiting
         // from the old one are dropped. The facility's airport sets the controller's accent.
-        if let f = Self.facility(in: current), !Self.similar(f, frequency) {
+        if let f = Self.facility(in: current), !Self.sameFacility(f, frequency) {
             frequency = f
             speaker.switchFrequency(to: f)
             if let a = Airports.accent(forFacility: f) { Self.atcAccent = a }
@@ -112,6 +112,17 @@ final class BannerReader: @unchecked Sendable {
     private var frequency = ""
     /// Accent of the airport you're talking to ("british" at EGLL); "" = a country we have no voice for.
     nonisolated(unsafe) static var atcAccent: String?
+
+    /// "heathrow tower" and "london heathrow tower" (or a misread "heathrow towor") are one frequency;
+    /// "heathrow ground" and "heathrow tower" are not.
+    static func sameFacility(_ a: String, _ b: String) -> Bool {
+        if a.isEmpty || b.isEmpty { return a == b }
+        if similar(a, b) { return true }
+        let x = a.split(separator: " "), y = b.split(separator: " ")
+        guard x.last == y.last else { return false }
+        let (short, long) = x.count <= y.count ? (Set(x.dropLast()), Set(y.dropLast())) : (Set(y.dropLast()), Set(x.dropLast()))
+        return short.isSubset(of: long)
+    }
 
     private static let notFacility: Set<String> = ["contact", "monitor", "switch", "call", "on", "to", "with", "your", "the"]
 
@@ -815,6 +826,14 @@ final class BannerSpeaker: @unchecked Sendable {
         engine.attach(pitch)
         engine.connect(player, to: pitch, format: format)
         engine.connect(pitch, to: engine.mainMixerNode, format: format)
+        // macOS stops the engine when the audio setup changes (output device, audio plug-ins);
+        // the line playing would then never finish and every later call would wait behind it.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            NSLog("InfiniteVoice banner: audio setup changed, restarting audio")
+            self.player.stop()
+            try? self.engine.start()
+        }
     }
 
     /// `first`: a call to you. It goes ahead of everything waiting, and cuts off whatever other
@@ -838,6 +857,7 @@ final class BannerSpeaker: @unchecked Sendable {
         pending.removeAll { !$0.frequency.isEmpty && $0.frequency != f }
         let cut = !playingFrequency.isEmpty && playingFrequency != f ? playing : nil
         lock.unlock()
+        if !old.isEmpty || cut != nil { NSLog("InfiniteVoice banner: frequency changed, dropped %d waiting", old.count + (cut == nil ? 0 : 1)) }
         old.forEach { $0.spoken() }
         cut?.cancel()
     }
@@ -898,9 +918,21 @@ final class BannerSpeaker: @unchecked Sendable {
         if Task.isCancelled { player.stop(); return }   // cut off for a call to you
         flush(chunk.prefix(chunk.count / 4 * 4))
         // Wait until this message has finished playing before the next one starts.
+        // If playback stalls (the audio was stopped under us), give up on this line well after
+        // it should have ended, so the calls behind it are still spoken.
         let node = self.player
+        let limit = Double(scheduled) / 24000 + 15
         await withTaskCancellationHandler {
-            await withCheckedContinuation { c in done.notify(queue: .global()) { c.resume() } }
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                let once = Once()
+                done.notify(queue: .global()) { if once.claim() { c.resume() } }
+                DispatchQueue.global().asyncAfter(deadline: .now() + limit) {
+                    guard once.claim() else { return }
+                    NSLog("InfiniteVoice banner: playback stalled, skipping to the next call")
+                    node.stop()
+                    c.resume()
+                }
+            }
         } onCancel: { node.stop() }
     }
 }
@@ -933,4 +965,11 @@ final class BannerHistory: @unchecked Sendable {
     func spoken(_ id: Int) {
         lock.withLock { entries.removeAll { $0.id == id } }
     }
+}
+
+/// True for the first caller of claim() only.
+final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func claim() -> Bool { lock.withLock { if done { return false }; done = true; return true } }
 }
