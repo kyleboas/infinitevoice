@@ -6,6 +6,7 @@ struct InfiniteVoiceApp: App {
 #if BUNDLED
     @StateObject private var companion = Companion.shared
     init() {
+        Self.stayRunning()
         BannerReader.shared.start()
         DispatchQueue.main.async { Companion.shared.start() }
     }
@@ -16,6 +17,7 @@ struct InfiniteVoiceApp: App {
     }
 #else
     init() {
+        Self.stayRunning()
         Bridge.shared.start()
         BannerReader.shared.start()
         // Tell the system our extension's voice list may have changed.
@@ -27,6 +29,14 @@ struct InfiniteVoiceApp: App {
             .menuBarExtraStyle(.window)
     }
 #endif
+
+    /// A menu bar app has no windows, so macOS counts it as idle and quietly quits it after
+    /// about half a minute ("Automatic Termination"), dropping every call it was reading.
+    static func stayRunning() {
+        ProcessInfo.processInfo.automaticTerminationSupportEnabled = false
+        ProcessInfo.processInfo.disableAutomaticTermination("Reading Infinite Flight's banner")
+        ProcessInfo.processInfo.disableSuddenTermination()
+    }
 }
 
 struct ContentView: View {

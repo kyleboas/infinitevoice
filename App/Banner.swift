@@ -96,9 +96,39 @@ final class BannerReader: @unchecked Sendable {
             return
         }
         recent.append((current, Date()))
+        // A call naming a different facility means you changed frequency: calls still waiting
+        // from the old one are dropped. The facility's airport sets the controller's accent.
+        if let f = Self.facility(in: current), !Self.similar(f, frequency) {
+            frequency = f
+            speaker.switchFrequency(to: f)
+            if let a = Airports.accent(forFacility: f) { Self.atcAccent = a }
+        }
         let spoken = Self.phraseology(current)
         let id = history.add(current)
-        speaker.enqueue(spoken, voice: Self.voice(for: current), first: currentYellow) { [history] in history.spoken(id) }
+        speaker.enqueue(spoken, voice: Self.voice(for: current), frequency: frequency, first: currentYellow) { [history] in history.spoken(id) }
+    }
+
+    /// The frequency being heard, as the facility the latest calls name ("heathrow ground").
+    private var frequency = ""
+    /// Accent of the airport you're talking to ("british" at EGLL); "" = a country we have no voice for.
+    nonisolated(unsafe) static var atcAccent: String?
+
+    private static let notFacility: Set<String> = ["contact", "monitor", "switch", "call", "on", "to", "with", "your", "the"]
+
+    /// "Heathrow Ground" in "Heathrow Ground, Speedbird 12, ready to taxi" (a pilot calling) or
+    /// "Speedbird 12, Heathrow Ground, taxi to…" (the controller). Only the first two parts are
+    /// looked at, so "contact Heathrow Tower 118.5" later in a call does not count.
+    /// ATIS ("London Heathrow airport, ATIS information Alpha…") gives "london heathrow airport atis".
+    static func facility(in text: String) -> String? {
+        let parts = text.split(separator: ",").prefix(2).map { $0.trimmingCharacters(in: .whitespaces) }
+        if parts.count == 2, parts[1].lowercased().hasPrefix("atis") { return parts[0].lowercased() + " atis" }
+        for part in parts {
+            let words = part.lowercased().split(separator: " ").map(String.init)
+            guard words.count >= 2, words.count <= 5, let last = words.last, facilityWords.contains(last),
+                  !notFacility.contains(words[0]), !words.contains(where: { $0.contains(where: \.isNumber) }) else { continue }
+            return words.joined(separator: " ")
+        }
+        return nil
     }
 
     let history = BannerHistory()
@@ -570,7 +600,7 @@ final class BannerReader: @unchecked Sendable {
     /// The controller uses the voice picked in the menu. Each pilot callsign is given its own
     /// voice the first time it is heard and keeps it from then on (saved across restarts).
     static func voice(for text: String) -> String {
-        let atc = UserDefaults.standard.string(forKey: atcVoiceKey) ?? InfiniteVoices.all[0].speaker
+        let atc = atcVoice()
         let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         guard let head = parts.first?.lowercased() else { return atc }
         let pilotSpeaking = facilityWords.contains { head.hasSuffix($0) || head.contains(" \($0)") }
@@ -581,6 +611,18 @@ final class BannerReader: @unchecked Sendable {
         if let mine = UserDefaults.standard.string(forKey: myCallsignKey).flatMap(callsign),
            CallsignVoices.sameCallsign(call, mine) { return myVoice }
         return CallsignVoices.shared.voice(for: call, accent: Accents.group(for: who), avoiding: [atc, myVoice])
+    }
+
+    /// The controller's voice: one with the accent of the airport you're talking to (British at
+    /// Heathrow), the same sex as the menu's controller voice. Elsewhere, the menu's voice.
+    static func atcVoice() -> String {
+        let menu = UserDefaults.standard.string(forKey: atcVoiceKey) ?? InfiniteVoices.all[0].speaker
+        guard let accent = atcAccent, !accent.isEmpty else { return menu }
+        let base = String(menu.split(separator: "@")[0])
+        if base.hasPrefix(accent + "_") { return menu }
+        let female = base.contains("_female_")
+        let choices = InfiniteVoices.all.map(\.speaker).filter { $0.hasPrefix(accent + "_") }
+        return choices.first { $0.contains("_female_") == female } ?? choices.first ?? menu
     }
 
     /// The end of a readback is just the callsign: "Delta 2325", "Bee Line 410 Heavy", "N456NY".
@@ -760,10 +802,12 @@ final class BannerSpeaker: @unchecked Sendable {
     private let player = AVAudioPlayerNode()
     private let pitch = AVAudioUnitTimePitch()   // shifts pitch, keeps speed
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
-    private var pending: [(String, String, Bool, @Sendable () -> Void)] = []
+    private struct Item { let text: String; let voice: String; let frequency: String; let first: Bool; let spoken: @Sendable () -> Void }
+    private var pending: [Item] = []
     private var running = false
     private var playing: Task<Void, Never>?
     private var playingFirst = false
+    private var playingFrequency = ""
     private let lock = NSLock()
 
     init() {
@@ -775,10 +819,10 @@ final class BannerSpeaker: @unchecked Sendable {
 
     /// `first`: a call to you. It goes ahead of everything waiting, and cuts off whatever other
     /// call is playing, so it is heard straight away.
-    func enqueue(_ text: String, voice: String, first: Bool = false, spoken: @escaping @Sendable () -> Void = {}) {
+    func enqueue(_ text: String, voice: String, frequency: String = "", first: Bool = false, spoken: @escaping @Sendable () -> Void = {}) {
         lock.lock()
-        let item = (text, voice, first, spoken)
-        if first { pending.insert(item, at: pending.firstIndex { !$0.2 } ?? pending.count) } else { pending.append(item) }
+        let item = Item(text: text, voice: voice, frequency: frequency, first: first, spoken: spoken)
+        if first { pending.insert(item, at: pending.firstIndex { !$0.first } ?? pending.count) } else { pending.append(item) }
         let start = !running
         running = true
         let interrupt = first && !start && !playingFirst ? playing : nil
@@ -787,7 +831,18 @@ final class BannerSpeaker: @unchecked Sendable {
         if start { Task.detached { await self.drain() } }
     }
 
-    private func next() -> (String, String, Bool, @Sendable () -> Void)? {
+    /// You changed frequency: forget calls still waiting from the old one, and cut off one playing.
+    func switchFrequency(to f: String) {
+        lock.lock()
+        let old = pending.filter { !$0.frequency.isEmpty && $0.frequency != f }
+        pending.removeAll { !$0.frequency.isEmpty && $0.frequency != f }
+        let cut = !playingFrequency.isEmpty && playingFrequency != f ? playing : nil
+        lock.unlock()
+        old.forEach { $0.spoken() }
+        cut?.cancel()
+    }
+
+    private func next() -> Item? {
         lock.withLock {
             if pending.isEmpty { running = false; playing = nil; return nil }
             return pending.removeFirst()
@@ -795,11 +850,11 @@ final class BannerSpeaker: @unchecked Sendable {
     }
 
     private func drain() async {
-        while let (text, voice, first, spoken) = next() {
-            let t = Task { await self.speak(text, voice: voice) }
-            lock.withLock { playing = t; playingFirst = first }
+        while let item = next() {
+            let t = Task { await self.speak(item.text, voice: item.voice) }
+            lock.withLock { playing = t; playingFirst = item.first; playingFrequency = item.frequency }
             await t.value
-            spoken()
+            item.spoken()
         }
     }
 
