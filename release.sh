@@ -36,6 +36,7 @@ rm -rf $res/python/lib/python3.12/{test,idlelib,tkinter,turtledemo,ensurepip,lib
 rm -f $res/python/lib/python3.12/lib-dynload/_tkinter* $res/python/lib/libtcl* $res/python/lib/libtk*
 rm -rf $res/python/lib/tcl* $res/python/lib/tk* $res/python/lib/itcl* $res/python/lib/thread*
 find $res/python/bin -mindepth 1 ! -name python3.12 -delete
+install_name_tool -id @rpath/libpython3.12.dylib $res/python/lib/libpython3.12.dylib   # drop the build machine's path
 
 # 3. Exactly the packages in server/requirements.lock, each checked against its sha256.
 UV_PYTHON_DOWNLOADS=never uv pip install -q --python $py --break-system-packages \
