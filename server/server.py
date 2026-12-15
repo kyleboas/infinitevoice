@@ -395,7 +395,10 @@ class Handler(BaseHTTPRequestHandler):
                 with cv:
                     cv.wait(0.1)
                     done = st["done"]
-                    if not started and (done or st["buffered"] >= 0.8):
+                    # Hold ~1.5 s of audio and a wide margin before starting: Infinite Flight shares
+                    # the graphics chip, and when it takes more mid-line, generation slows and
+                    # playback would otherwise run dry (stutters, clipped words).
+                    if not started and (done or st["buffered"] >= 1.5):
                         if done:
                             started = True
                         else:
@@ -406,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
                             left = max(0.0, est - st["raw"]) / max(0.05, rate)  # wall s still to generate
                             # share left after squeezing pauses: this call's once it has 1.5 s, else learned
                             kept = st["kept"] / st["raw"] if st["raw"] > 1.5 else KEPT.get(voice, 1.0) if radio else 1.0
-                            started = (st["buffered"] + (est - st["raw"]) * kept / speed) * 0.9 >= left * 1.15
+                            started = (st["buffered"] + (est - st["raw"]) * kept / speed) * 0.85 >= left * 1.5 + 0.5
                     batch = []
                     if started:
                         batch, ready[:] = ready[:], []

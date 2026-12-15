@@ -795,8 +795,8 @@ final class CallsignVoices: @unchecked Sendable {
     /// nil = unknown, any voice.
     func voice(for call: String, accent: String?, avoiding reserved: Set<String>) -> String {
         lock.withLock {
-            // Each voice also comes a little lower and a little higher ("speaker@-200" = two
-            // semitones down), so there are three times as many distinct pilots.
+            // Natural voices only: pitch-shifted copies ("speaker@-200") sounded robotic, so when
+            // every voice is taken, pilots share one instead. Old saved "@" choices are replaced.
             let base = InfiniteVoices.all.map(\.speaker).filter { !reserved.contains($0) }
             let all = base + Self.pitches.flatMap { p in base.map { "\($0)@\(p)" } }
             let group = accent.map { g in all.filter { $0.hasPrefix(g + "_") } } ?? []
@@ -831,7 +831,7 @@ final class CallsignVoices: @unchecked Sendable {
 
     private func save() { UserDefaults.standard.set(map, forKey: Self.key) }
 
-    static let pitches = [-200, 200]   // cents
+    static let pitches: [Int] = []   // cents; empty = no pitch-shifted copies
 
     /// Equal, or one character apart (a text-recognition slip) for callsigns of 4+ characters.
     static func sameCallsign(_ a: String, _ b: String) -> Bool {
@@ -915,6 +915,7 @@ final class BannerSpeaker: @unchecked Sendable {
         let bits = named.split(separator: "@")
         let voice = String(bits[0])
         pitch.pitch = bits.count > 1 ? Float(bits[1]) ?? 0 : 0
+        pitch.bypass = pitch.pitch == 0   // untouched audio unless a shift is asked for
         var req = URLRequest(url: InfiniteVoices.speakURL)
         req.httpMethod = "POST"
         req.httpBody = try? JSONSerialization.data(withJSONObject: ["text": text, "voice": voice, "apply": true, "radio": true])
