@@ -3,14 +3,13 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/kyleboas/infinitevoice/main/install.sh | sh
 #
-# Downloads the latest release from GitHub, checks that it is notarized by Apple and signed by
-# the InfiniteVoice developer, puts InfiniteVoice.app in /Applications (or ~/Applications), and
+# Downloads the latest release from GitHub, checks it against the release's published SHA-256,
+# puts InfiniteVoice.app in /Applications (or ~/Applications), and
 # links the infinitevoice command into ~/.local/bin. Running it again updates in place.
 # Building from source instead: see install-from-source.sh.
 set -eu
 
 REPO=kyleboas/infinitevoice
-TEAM=45XN58SH64
 BUNDLE=com.kyleboas.infinitevoice
 
 say() { printf '%s\n' "$*"; }
@@ -52,15 +51,18 @@ curl -fL --progress-bar -o "$tmp/InfiniteVoice.dmg" \
   "https://github.com/$REPO/releases/download/$tag/InfiniteVoice.dmg" ||
   fail "couldn't download InfiniteVoice $want from GitHub."
 
-# Only install what Apple notarized and the InfiniteVoice developer signed.
-spctl -a -t open --context context:primary-signature "$tmp/InfiniteVoice.dmg" 2>/dev/null ||
-  fail "the download isn't notarized by Apple; not installing it."
+# Only install the exact file that was published: its SHA-256 must match the release's checksum.
+curl -fsSL -o "$tmp/InfiniteVoice.dmg.sha256" \
+  "https://github.com/$REPO/releases/download/$tag/InfiniteVoice.dmg.sha256" ||
+  fail "couldn't download the checksum for InfiniteVoice $want."
+expected=$(cut -d' ' -f1 < "$tmp/InfiniteVoice.dmg.sha256")
+actual=$(shasum -a 256 "$tmp/InfiniteVoice.dmg" | cut -d' ' -f1)
+[ -n "$expected" ] && [ "$expected" = "$actual" ] ||
+  fail "the download doesn't match its published checksum; not installing it."
 mkdir "$mnt"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$tmp/InfiniteVoice.dmg"
-codesign --verify --deep --strict \
-  -R="anchor apple generic and certificate leaf[subject.OU] = \"$TEAM\"" "$mnt/InfiniteVoice.app" ||
-  fail "the download isn't signed by the InfiniteVoice developer; not installing it."
-spctl -a -t exec "$mnt/InfiniteVoice.app" 2>/dev/null || fail "macOS doesn't accept the app; not installing it."
+codesign --verify --deep --strict "$mnt/InfiniteVoice.app" ||
+  fail "the app inside the download is damaged; not installing it."
 ditto "$mnt/InfiniteVoice.app" "$tmp/InfiniteVoice.app"
 
 # Swap it in (quitting the old copy first, which also stops its voice server).

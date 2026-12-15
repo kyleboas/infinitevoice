@@ -1,23 +1,20 @@
 #!/bin/zsh
 # Builds the download: one self-contained InfiniteVoice.app (menu bar app + its own Python and
-# voice server), signed, notarized and packed as dist/InfiniteVoice.dmg. install.sh (the curl
-# installer) downloads it from the GitHub release.
+# voice server), packed as dist/InfiniteVoice.dmg with its SHA-256 in dist/InfiniteVoice.dmg.sha256.
+# install.sh (the curl installer) downloads both from the GitHub release and checks one against
+# the other before installing.
 #
-#   ./release.sh            # build, sign and notarize the disk image
+#   ./release.sh            # build the disk image
 #   ./release.sh v1.1       # ... and publish it as a GitHub release
 #
-# Signing: SIGN = a "Developer ID Application" identity (found automatically), NOTARY = the
-# notarytool keychain profile (default infinitevoice-notary). SIGN=- builds an unsigned
-# (ad hoc) test copy and skips notarizing.
+# Signed ad hoc by default. SIGN="Developer ID Application: …" signs with a certificate instead
+# (and then notarizes, with the notarytool keychain profile NOTARY, default infinitevoice-notary).
 set -e
 setopt null_glob
 cd "${0:A:h}"
 root=$PWD
 NOTARY=${NOTARY:-infinitevoice-notary}
-if [[ -z $SIGN ]]; then
-  SIGN=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
-  [[ -n $SIGN ]] || { echo "No Developer ID Application certificate in the keychain (or run with SIGN=- for a test build)."; exit 1; }
-fi
+SIGN=${SIGN:--}
 echo "signing as: $SIGN"
 
 # 1. The app itself (BUNDLED build: no extension, runs the server, follows Infinite Flight).
@@ -88,13 +85,13 @@ if [[ $SIGN != - ]]; then
   spctl -a -t open --context context:primary-signature -v $dmg
 fi
 sum=$(shasum -a 256 $dmg | cut -d' ' -f1)
+echo "$sum  InfiniteVoice.dmg" > $dmg.sha256
 echo "$dmg $(du -h $dmg | cut -f1)  sha256 $sum"
 
 if [[ -n $1 ]]; then
-  [[ $SIGN != - ]] || { echo "Not publishing an unsigned build."; exit 1; }
   ver=$(defaults read "$PWD/$app/Contents/Info" CFBundleShortVersionString)
   [[ v$ver == $1 ]] || { echo "Tag $1 doesn't match the app's version $ver (MARKETING_VERSION in standalone.yml)."; exit 1; }
-  gh release create "$1" $dmg --title "InfiniteVoice $1" --notes "Install or update: \`curl -fsSL https://raw.githubusercontent.com/kyleboas/infinitevoice/main/install.sh | sh\` (or \`infinitevoice update\`). Signed by Kyle Boas (Developer ID) and notarized by Apple.
+  gh release create "$1" $dmg $dmg.sha256 --title "InfiniteVoice $1" --notes "Install or update: \`curl -fsSL https://raw.githubusercontent.com/kyleboas/infinitevoice/main/install.sh | sh\` (or \`infinitevoice update\`). The installer checks the download against this SHA-256 before installing it.
 
 SHA-256: \`$sum\`"
 

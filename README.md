@@ -26,7 +26,7 @@ It doesn't touch the game. Nothing is installed into or loaded into Infinite Fli
    curl -fsSL https://raw.githubusercontent.com/kyleboas/infinitevoice/main/install.sh | sh
    ```
 
-   It downloads the latest release, checks that it's notarized by Apple and signed by the InfiniteVoice developer, puts the app in Applications and adds the `infinitevoice` command to `~/.local/bin`. Python, the voice server and the voices are all inside the app.
+   It downloads the latest release, checks it against the SHA-256 checksum published with the release, puts the app in Applications and adds the `infinitevoice` command to `~/.local/bin`. Python, the voice server and the voices are all inside the app.
 2. **Allow Screen Recording.** The installer opens InfiniteVoice. A message explains that it runs in the background, and macOS asks for permission to record the screen. Click **Open System Settings** and turn on **InfiniteVoice** under **Privacy & Security → Screen & System Audio Recording**.
 3. **Open Infinite Flight.** The InfiniteVoice icon appears in the menu bar while the game is open. The first time, it downloads the voice model (about 1.6 GB, one fixed version), which takes a few minutes.
 4. **Turn off the built-in voices.** In Infinite Flight's sound settings, set the ATC voice volume to 0. The banner still shows every call, and InfiniteVoice speaks it.
@@ -53,7 +53,7 @@ This build also includes an optional extension that adds the voices to the Mac's
    TEAM=ABCDE12345 ./install-from-source.sh
    ```
 
-   `./release.sh v1.1` builds the signed, notarized disk image, and publishes it as the release that `install.sh` downloads. It needs a **Developer ID Application** certificate and a notarytool profile (`xcrun notarytool store-credentials infinitevoice-notary`). `SIGN=- ./release.sh` makes an unsigned test build. The bundled Python packages are installed from `server/requirements.lock`, where every file is pinned by its SHA-256 hash.
+   `./release.sh v1.1` builds the disk image and publishes it, with its SHA-256 checksum, as the release that `install.sh` downloads. The bundled Python packages are installed from `server/requirements.lock`, where every file is pinned by its SHA-256 hash.
 
 ## Using it
 
@@ -93,7 +93,7 @@ Each voice is copied from a short clip of a real speaker reading the same paragr
   - `~/Library/Logs/InfiniteVoice/server.log`: the voice server.
   - Every banner read and every call spoken: `log stream --predicate 'process == "InfiniteVoice"'` in Terminal.
   - Source builds log to `/tmp/infinitevoice-app.log`, `/tmp/infinitevoice.log` and `/tmp/infinitevoice-watch.log`.
-- **To update:** run `infinitevoice update`, or the install command again. When a new version is out, the menu also shows "InfiniteVoice 1.2 is available" with an **Update** button that does the same. `infinitevoice version` shows what you have. The update log is `~/Library/Logs/InfiniteVoice/update.log`. From source: `git pull`, then `./install-from-source.sh`.
+- **To update:** run `infinitevoice update`, or the install command again. When a new version is out, the menu also shows "InfiniteVoice 1.2 is available" with an **Update** button that does the same. `infinitevoice version` shows what you have. After an update, macOS asks for Screen Recording permission again (the app isn't signed with an Apple certificate, so macOS sees each version as new): turn InfiniteVoice off and on again under **Privacy & Security → Screen & System Audio Recording**. The update log is `~/Library/Logs/InfiniteVoice/update.log`. From source: `git pull`, then `./install-from-source.sh`.
 
 ## Uninstall
 
