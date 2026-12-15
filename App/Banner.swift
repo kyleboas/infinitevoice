@@ -82,12 +82,45 @@ final class BannerReader: @unchecked Sendable {
         } else {
             commit()
             current = text; agreeing = 1; queued = false; currentYellow = lastYellow
+            // A call to or from you: read the banner again straight away instead of half a
+            // second later, so it is confirmed and spoken as soon as possible.
+            if currentYellow || Self.involvesMe(text) { readNow = true }
         }
+    }
+
+    /// Set to read the banner on the next tick (every 150 ms) even if the picture hasn't changed.
+    private var readNow = false
+
+    /// Your callsign as typed in the menu, or else as learned from the last yellow call (one
+    /// addressed to you). Kept only while the app runs.
+    nonisolated(unsafe) static var learnedCallsign: String?
+    static var myCallsign: String? {
+        UserDefaults.standard.string(forKey: myCallsignKey).flatMap { $0.isEmpty ? nil : callsign($0) } ?? learnedCallsign
+    }
+
+    /// The callsign a call is from or to: "Heathrow Ground, Speedbird 12, …" (pilot calling),
+    /// "Speedbird 12, Heathrow Ground, …" (controller calling), "…, Speedbird 12" (readback).
+    static func callsignIn(_ text: String) -> String? {
+        let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count >= 2 else { return nil }
+        if facility(in: parts[0] + ",") != nil || facilityWords.contains(where: { parts[0].lowercased().hasSuffix($0) }) {
+            return callsign(parts[1])
+        }
+        if isSignOff(parts[0]), let c = callsign(parts[0]) { return c }
+        return isSignOff(parts.last!) ? callsign(parts.last!) : nil
+    }
+
+    /// A call you made or one made to you.
+    static func involvesMe(_ text: String) -> Bool {
+        guard let mine = myCallsign, let c = callsignIn(text) else { return false }
+        return CallsignVoices.sameCallsign(c, mine)
     }
 
     private func commit() {
         guard !queued, !current.isEmpty else { return }
         queued = true
+        if currentYellow, let c = Self.callsignIn(current) { Self.learnedCallsign = c }
+        let priority = currentYellow || Self.involvesMe(current)
         // The same call read again within a few seconds (the banner blinked, a noisy read like
         // "tum left heaaling", or the "Turn Left Heading 030, N123AB" echo) is not a new call.
         recent.removeAll { Date().timeIntervalSince($0.at) > 10 }
@@ -105,7 +138,7 @@ final class BannerReader: @unchecked Sendable {
         }
         let spoken = Self.phraseology(current)
         let id = history.add(current)
-        speaker.enqueue(spoken, voice: Self.voice(for: current), frequency: frequency, first: currentYellow) { [history] in history.spoken(id) }
+        speaker.enqueue(spoken, voice: Self.voice(for: current), frequency: frequency, first: priority) { [history] in history.spoken(id) }
     }
 
     /// The frequency being heard, as the facility the latest calls name ("heathrow ground").
@@ -273,7 +306,8 @@ final class BannerReader: @unchecked Sendable {
         status = "Reading Infinite Flight's banner"
         // nil = no fresh read this tick. A message counts as read once two separate reads agree, so a
         // still banner is read again after half a second (the stream sends no frames while nothing moves).
-        let due = Date().timeIntervalSince(lastOCR) >= 0.5
+        let due = Date().timeIntervalSince(lastOCR) >= 0.5 || readNow
+        readNow = false
         guard let (buf, seq) = strip.latest(), seq != readSeq || due else { return nil }
         readSeq = seq
         // Skip reading text only if the strip really looks the same, and never for more than a second
@@ -619,8 +653,7 @@ final class BannerReader: @unchecked Sendable {
         let who = pilotSpeaking && parts.count > 1 ? parts[1] : parts.count > 1 && isSignOff(parts.last!) ? parts.last! : nil
         guard let who, let call = callsign(who) else { return atc }
         // Your own callsign always uses your voice, which no one else is given.
-        if let mine = UserDefaults.standard.string(forKey: myCallsignKey).flatMap(callsign),
-           CallsignVoices.sameCallsign(call, mine) { return myVoice }
+        if let mine = myCallsign, CallsignVoices.sameCallsign(call, mine) { return myVoice }
         return CallsignVoices.shared.voice(for: call, accent: Accents.group(for: who), avoiding: [atc, myVoice])
     }
 
