@@ -1,6 +1,6 @@
 # InfiniteVoice
 
-Hear Infinite Flight's radio calls in natural AI voices instead of the built-in Mac voices.
+Hear Infinite Flight's radio calls in natural AI voices instead of the built-in Apple voices.
 
 InfiniteVoice reads each call from Infinite Flight's message banner and speaks it with [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), an AI voice model that runs entirely on your Mac:
 
