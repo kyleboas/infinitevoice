@@ -391,18 +391,25 @@ final class BannerReader: @unchecked Sendable {
 
     /// The text, and whether it is drawn in yellow (Infinite Flight's colour for calls to you).
     private func recognize(_ buf: CVPixelBuffer) -> (String, Bool) {
-        let req = VNRecognizeTextRequest()
-        req.recognitionLevel = .accurate
-        req.usesLanguageCorrection = false
-        // On the processor, so the graphics chip stays free for the voices and the game.
-        if let stages = try? req.supportedComputeStageDevices {
-            for (stage, devices) in stages {
-                if let cpu = devices.first(where: { if case .cpu = $0 { return true } else { return false } }) {
-                    try? req.setComputeDevice(cpu, for: stage)
-                }
+        let req = textRequest()
+        do {
+            try VNImageRequestHandler(cvPixelBuffer: buf, options: [:]).perform([req])
+            ocrFailures = 0
+        } catch {
+            // The text model can fail to load (seen when the Mac is short of memory) and then
+            // every read comes back empty. Start over with a new request; after a few failures
+            // let Vision pick the device instead of forcing the processor.
+            ocrFailures += 1
+            textReq = nil
+            if ocrFailures >= 3 && ocrOnCPU {
+                ocrOnCPU = false
+                NSLog("InfiniteVoice banner: text reader failing on the processor, using the default device")
             }
+            if ocrFailures == 1 || ocrFailures % 100 == 0 {
+                NSLog("InfiniteVoice banner: text reader error (%d): %@", ocrFailures, String(describing: error))
+            }
+            return ("", false)
         }
-        try? VNImageRequestHandler(cvPixelBuffer: buf, options: [:]).perform([req])
         let lines = (req.results ?? []).compactMap { o in o.topCandidates(1).first.map { (o.boundingBox, $0) } }
             .filter { $0.1.confidence >= 0.3 }
         let aspect = CGFloat(CVPixelBufferGetWidth(buf)) / CGFloat(max(1, CVPixelBufferGetHeight(buf)))
@@ -411,6 +418,28 @@ final class BannerReader: @unchecked Sendable {
         let text = found.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         let yellow = found.contains { Self.isYellow(buf, $0.box) }
         return (text, yellow)
+    }
+
+    private var textReq: VNRecognizeTextRequest?
+    private var ocrOnCPU = true
+    private var ocrFailures = 0
+
+    /// One request kept between reads, so the text model is loaded once rather than every frame.
+    private func textRequest() -> VNRecognizeTextRequest {
+        if let r = textReq { return r }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        // On the processor, so the graphics chip stays free for the voices and the game.
+        if ocrOnCPU, let stages = try? req.supportedComputeStageDevices {
+            for (stage, devices) in stages {
+                if let cpu = devices.first(where: { if case .cpu = $0 { return true } else { return false } }) {
+                    try? req.setComputeDevice(cpu, for: stage)
+                }
+            }
+        }
+        textReq = req
+        return req
     }
 
     struct Piece { var text: String; var box: CGRect }
