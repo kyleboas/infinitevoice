@@ -52,6 +52,7 @@ struct ContentView: View {
     @AppStorage(BannerReader.enabledKey) private var bannerOn = true
     @AppStorage(BannerReader.atcVoiceKey) private var atcVoice = InfiniteVoices.all[0].speaker
     @AppStorage(BannerReader.myCallsignKey) private var myCallsign = ""
+    @AppStorage(BannerReader.radioSoundKey) private var radioSound = true
     @AppStorage(BannerReader.myVoiceKey) private var myVoice = InfiniteVoices.all[1].speaker
     @State private var bannerStatus = BannerReader.shared.status
     @State private var bannerRecent: [BannerHistory.Entry] = []
@@ -93,6 +94,7 @@ struct ContentView: View {
                 Picker("Controller voice", selection: $atcVoice) {
                     ForEach(InfiniteVoices.all, id: \.speaker) { v in Text("\(v.name) — \(v.locale)").tag(v.speaker) }
                 }
+                Toggle("Radio sound (400 Hz – 3 kHz)", isOn: $radioSound)
                 TextField("Your callsign", text: $myCallsign, prompt: Text("e.g. N123AB or Delta 2041"))
                 Picker("Your voice", selection: $myVoice) {
                     ForEach(InfiniteVoices.all, id: \.speaker) { v in Text("\(v.name) — \(v.locale)").tag(v.speaker) }

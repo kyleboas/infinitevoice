@@ -24,6 +24,8 @@ final class BannerReader: @unchecked Sendable {
     static let atcVoiceKey = "bannerATCVoice"
     static let myCallsignKey = "bannerMyCallsign"
     static let myVoiceKey = "bannerMyVoice"
+    static let radioSoundKey = "bannerRadioSound"
+    static var radioSound: Bool { UserDefaults.standard.object(forKey: radioSoundKey) as? Bool ?? true }
     static var myVoice: String { UserDefaults.standard.string(forKey: myVoiceKey) ?? InfiniteVoices.all[1].speaker }
 
     var enabled: Bool { UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true }
@@ -874,6 +876,7 @@ final class BannerSpeaker: @unchecked Sendable {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private let pitch = AVAudioUnitTimePitch()   // shifts pitch, keeps speed
+    private let radio = BannerSpeaker.radioFilter()
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
     private struct Item { let text: String; let voice: String; let frequency: String; let first: Bool; let spoken: @Sendable () -> Void }
     private var pending: [Item] = []
@@ -886,8 +889,10 @@ final class BannerSpeaker: @unchecked Sendable {
     init() {
         engine.attach(player)
         engine.attach(pitch)
+        engine.attach(radio)
         engine.connect(player, to: pitch, format: format)
-        engine.connect(pitch, to: engine.mainMixerNode, format: format)
+        engine.connect(pitch, to: radio, format: format)
+        engine.connect(radio, to: engine.mainMixerNode, format: format)
         // macOS stops the engine when the audio setup changes (output device, audio plug-ins);
         // the line playing would then never finish and every later call would wait behind it.
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
@@ -896,6 +901,20 @@ final class BannerSpeaker: @unchecked Sendable {
             self.player.stop()
             try? self.engine.start()
         }
+    }
+
+    /// Aviation VHF radio sound: only 400 Hz to 3 kHz gets through, with the mid-range
+    /// pushed forward the way a headset speaker sounds. Gain makes up for the cut lows.
+    static func radioFilter() -> AVAudioUnitEQ {
+        let eq = AVAudioUnitEQ(numberOfBands: 4)
+        let b = eq.bands
+        b[0].filterType = .highPass; b[0].frequency = 400; b[0].bandwidth = 0.5
+        b[1].filterType = .highPass; b[1].frequency = 400; b[1].bandwidth = 0.5   // twice = steep cut
+        b[2].filterType = .lowPass;  b[2].frequency = 3000; b[2].bandwidth = 0.5
+        b[3].filterType = .parametric; b[3].frequency = 1800; b[3].bandwidth = 1.0; b[3].gain = 4
+        b.forEach { $0.bypass = false }
+        eq.globalGain = 4
+        return eq
     }
 
     /// `first`: a call to you. It goes ahead of everything waiting, and cuts off whatever other
@@ -945,6 +964,7 @@ final class BannerSpeaker: @unchecked Sendable {
         let voice = String(bits[0])
         pitch.pitch = bits.count > 1 ? Float(bits[1]) ?? 0 : 0
         pitch.bypass = pitch.pitch == 0   // untouched audio unless a shift is asked for
+        radio.bypass = !BannerReader.radioSound
         var req = URLRequest(url: InfiniteVoices.speakURL)
         req.httpMethod = "POST"
         req.httpBody = try? JSONSerialization.data(withJSONObject: ["text": text, "voice": voice, "apply": true, "radio": true])
