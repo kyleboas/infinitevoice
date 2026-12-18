@@ -53,6 +53,7 @@ cat > launch/com.kyleboas.infinitevoice.server.plist <<PLIST
   <key>WorkingDirectory</key><string>$root/server</string>
   <key>EnvironmentVariables</key><dict><key>HF_HUB_OFFLINE</key><string>1</string></dict>
   <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string>/tmp/infinitevoice.log</string>
   <key>StandardErrorPath</key><string>/tmp/infinitevoice.log</string>
 </dict></plist>

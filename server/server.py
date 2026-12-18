@@ -22,8 +22,22 @@ from pathlib import Path
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import ctypes
+import mlx.core as mx
 import numpy as np
 from mlx_audio.tts.utils import load_model
+
+
+def fast_thread():
+    """Run this thread at the user-interactive QoS: speech is waited on live, so it should
+    get performance cores and not be throttled like a background job."""
+    try:
+        ctypes.CDLL(None).pthread_set_qos_class_self_np(0x21, 0)  # QOS_CLASS_USER_INTERACTIVE
+    except (OSError, AttributeError):
+        pass
+
+
+fast_thread()
 from mlx_audio.utils import load_audio
 
 MODEL = os.environ.get("QWENVOICE_MODEL", "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit")  # small model: ~3x lighter than 1.7B
@@ -46,6 +60,12 @@ else:
         print("downloading the voice model (about 1.6 GB, first run only)", flush=True)
         model_path = snapshot_download(MODEL, revision=REVISION)
 model = load_model(Path(model_path))
+# Keep the model in RAM. Between lines the game and everything else push idle memory out to
+# swap; reading it back in made each line start slowly and generate slower than real time.
+# Wired memory is never paged out. Also cap MLX's buffer cache, which otherwise grows to
+# several GB while speaking and adds to the memory pressure.
+mx.set_wired_limit(min(3 << 30, mx.device_info()["max_recommended_working_set_size"]))
+mx.set_cache_limit(512 << 20)
 with open(os.path.join(VOICES_DIR, "voices.json")) as f:
     VOICES = json.load(f)
 # Short (~10 s) cuts of each recording: the model re-reads the sample on every line, so a
@@ -351,6 +371,7 @@ class Handler(BaseHTTPRequestHandler):
                     cv.notify_all()
 
         def produce():
+            fast_thread()
             with gen_lock:
                 st["gen_start"] = time.time()
                 try:
@@ -468,6 +489,7 @@ class Handler(BaseHTTPRequestHandler):
         if not apply:
             # Preview path (menu bar app): plain streaming, the app applies speed/volume.
             first, samples = None, 0
+            fast_thread()
             with gen_lock:
                 try:
                     for r in generate(text, voice):

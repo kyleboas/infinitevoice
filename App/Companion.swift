@@ -108,6 +108,7 @@ final class Companion: ObservableObject {
         p.executableURL = res.appendingPathComponent("python/bin/python3.12")
         p.arguments = [res.appendingPathComponent("server/server.py").path]
         p.currentDirectoryURL = res.appendingPathComponent("server")
+        p.qualityOfService = .userInteractive   // speech is waited on live: don't run it as background work
         var env = ProcessInfo.processInfo.environment
         env["PYTHONDONTWRITEBYTECODE"] = "1"   // the app is signed: never write into it
         env["PYTHONNOUSERSITE"] = "1"
