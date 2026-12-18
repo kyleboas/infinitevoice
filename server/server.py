@@ -77,13 +77,19 @@ REFS = {k: (load_audio(os.path.join(VOICES_DIR, v["ref"] if FULL else v["ref_sho
 SPEAKERS = sorted(VOICES)
 
 
+TEMPERATURE = float(os.environ.get("QWENVOICE_TEMPERATURE", "0.5"))
+
+
 def generate(text: str, voice: str):
     ref_audio, ref_text = REFS[voice]
     # Cap the length (12.5 tokens per second of audio; speech is ~14 characters a second): the small model can occasionally
     # keep talking past the end of the text, which would tie the GPU up for nothing.
     max_tokens = int(12.5 * (len(text) / 10 + 1.5))
+    # Calmer sampling than the model's default (0.9): at 0.9 the small 4-bit model now and then
+    # garbles a word ("JetBlue" → "Jet Lou") or babbles a whole line ("but but but").
     return model.generate(text=text, ref_audio=ref_audio, ref_text=ref_text, lang_code="english",
-                          stream=True, streaming_interval=0.4, max_tokens=max_tokens)
+                          stream=True, streaming_interval=0.4, max_tokens=max_tokens,
+                          temperature=TEMPERATURE)
 
 
 # Warm up the exact path requests use so the first line isn't slow.
