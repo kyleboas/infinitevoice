@@ -43,12 +43,8 @@ struct ContentView: View {
     @State private var serverStatus = "Checking…"
     @State private var serverOK = false
     @State private var installed: [AVSpeechSynthesisVoice] = []
-    @State private var selected = InfiniteVoices.all[0].identifier
-    @State private var text = "Delta twelve thirty four, Kennedy tower, runway three one left, cleared for takeoff."
-    @State private var synth = AVSpeechSynthesizer()
     @State private var speed = 1.0
     @State private var volume = 1.0
-    @State private var previewing = false
     @AppStorage(BannerReader.enabledKey) private var bannerOn = true
     @AppStorage(BannerReader.atcVoiceKey) private var atcVoice = InfiniteVoices.all[0].speaker
     @AppStorage(BannerReader.myCallsignKey) private var myCallsign = ""
@@ -116,14 +112,6 @@ struct ContentView: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
 
-            Picker("Voice", selection: $selected) {
-                ForEach(InfiniteVoices.all, id: \.identifier) { v in
-                    Text("\(v.name) — \(v.locale)").tag(v.identifier)
-                }
-            }
-
-            TextField("Text", text: $text, axis: .vertical).lineLimit(2...4)
-
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
                     Text("Speed")
@@ -138,20 +126,6 @@ struct ContentView: View {
             }
             Text("Speed and volume apply to Infinite Flight from its next line.")
                 .font(.footnote).foregroundStyle(.secondary)
-
-            HStack {
-                Button(previewing ? "Loading…" : "Preview") { preview() }
-                    .keyboardShortcut(.return)
-                    .disabled(previewing)
-                if systemVoices { Button("Speak through the system") { speak() } }
-                Button("Stop") { synth.stopSpeaking(at: .immediate); Preview.shared.stop() }
-            }
-
-            if systemVoices {
-            Text("To use in Infinite Flight: System Settings → Accessibility → Spoken Content → System voice → Manage Voices… → pick a Qwen voice for the language, or set it as the default voice for English.")
-                .font(.footnote).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
         }
         .padding(20)
         .frame(width: 480)
@@ -181,21 +155,6 @@ struct ContentView: View {
         URLSession.shared.dataTask(with: req).resume()
     }
 
-    /// Plays the line the way Infinite Flight now does: straight from the server, with speed and volume.
-    func preview() {
-        guard let spec = InfiniteVoices.all.first(where: { $0.identifier == selected }) else { return }
-        previewing = true
-        var req = URLRequest(url: InfiniteVoices.speakURL)
-        req.httpMethod = "POST"
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["text": text, "voice": spec.speaker])
-        URLSession.shared.dataTask(with: req) { data, _, _ in
-            DispatchQueue.main.async {
-                previewing = false
-                if let data { Preview.shared.play(data, speed: speed, volume: volume) }
-            }
-        }.resume()
-    }
-
     func refresh() {
         loadSettings()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -209,46 +168,4 @@ struct ContentView: View {
             }
         }.resume()
     }
-
-    func speak() {
-        let u = AVSpeechUtterance(string: text)
-        // macOS prefixes extension voices with the extension's bundle id.
-        u.voice = AVSpeechSynthesisVoice.speechVoices().first { $0.identifier.hasSuffix(selected) }
-        synth.stopSpeaking(at: .immediate)
-        synth.speak(u)
-    }
-}
-
-/// Plays raw 24 kHz float32 audio from the server with the same speed and volume as the game.
-final class Preview {
-    static let shared = Preview()
-    private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
-    private let pace = AVAudioUnitTimePitch()
-    private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
-
-    private init() {
-        engine.attach(player)
-        engine.attach(pace)
-        engine.connect(player, to: pace, format: format)
-        engine.connect(pace, to: engine.mainMixerNode, format: format)
-    }
-
-    func play(_ data: Data, speed: Double, volume: Double) {
-        let n = data.count / 4
-        guard n > 0, let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n)) else { return }
-        buf.frameLength = AVAudioFrameCount(n)
-        data.withUnsafeBytes { raw in
-            let src = raw.bindMemory(to: Float.self)
-            let dst = buf.floatChannelData![0]
-            for i in 0..<n { dst[i] = max(-1, min(1, src[i] * Float(volume))) }
-        }
-        stop()
-        pace.rate = Float(speed)
-        if !engine.isRunning { try? engine.start() }
-        player.scheduleBuffer(buf)
-        player.play()
-    }
-
-    func stop() { player.stop() }
 }
