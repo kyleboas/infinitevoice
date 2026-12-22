@@ -10,6 +10,7 @@ InfiniteVoice reads each call from Infinite Flight's message banner and speaks i
 - **You have your own voice.**
 - **Calls are read the way they're said on the radio.** "N123AB, descend and maintain 4,000ft, taxi via KF, B" becomes "November one two three Alfa Bravo, descend and maintain four thousand, taxi via Kilo Foxtrot, Bravo".
 - **Calls to you (shown in yellow) jump the queue.**
+- **It keeps up with the game.** The voice starts being made the moment a call appears, and the next call is prepared while the current one plays. On a busy frequency, other aircraft's calls that have waited more than 15 seconds are skipped; calls to or from you never are.
 - **It starts and stops with Infinite Flight.** It runs only while the game is open, then frees its memory.
 
 It doesn't touch the game. Nothing is installed into or loaded into Infinite Flight. InfiniteVoice only looks at the game window, the same way a screen recording would.

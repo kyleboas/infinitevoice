@@ -23,6 +23,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ctypes
+from collections import deque
 import mlx.core as mx
 import numpy as np
 from mlx_audio.tts.utils import load_model
@@ -220,6 +221,31 @@ PER_CHAR: dict = {}
 KEPT: dict = {}
 
 
+# How fast recent chunks were made (seconds of audio per second), newest last, with the time.
+# Shows how much of the graphics chip the game leaves, and how unsteady that is.
+RATES: deque = deque(maxlen=20)
+
+
+def slow_rate(now: float):
+    """The slow end of generation speed: the lowest quarter of the last few minutes, or the
+    newest chunk if that was slower (the game may have just got busier). None = too few."""
+    r = [v for t, v in list(RATES) if now - t < 300]
+    return min(sorted(r)[len(r) // 4], r[-1]) if len(r) >= 4 else None
+
+
+def can_start(buffered: float, raw: float, est: float, kept: float, speed: float, rate: float, slow) -> bool:
+    """Whether playback can begin now without running dry before the rest is generated.
+    rate: this call's average so far, including its slow start. slow: slow_rate()."""
+    rest = max(0.0, est - raw)                    # audio still to generate
+    play = buffered + rest * kept / speed         # audio still to play
+    # Wide margin: Infinite Flight shares the graphics chip, and when it takes more mid-line,
+    # generation slows and playback would otherwise run dry (stutters, clipped words).
+    if buffered >= 1.5 and play * 0.85 >= rest / max(0.05, rate) * 1.5 + 0.5:
+        return True
+    # Keeping up comfortably even at its slowest lately: a small head start is enough.
+    return slow is not None and slow >= 1.5 and buffered >= 0.7 and play * 0.85 >= rest / slow * 1.2 + 0.3
+
+
 class PauseSqueeze:
     """Shortens pauses as audio streams: any quiet stretch longer than `keep` seconds is cut
     to `keep`. Radio calls run words together; the voices pause between spelled letters and
@@ -379,16 +405,23 @@ class Handler(BaseHTTPRequestHandler):
         def produce():
             fast_thread()
             with gen_lock:
-                st["gen_start"] = time.time()
+                st["gen_start"] = last = time.time()
                 try:
                     for part in parts:
+                        if st["stop"]:  # hung up while waiting its turn
+                            return
                         ss = StreamStretch(speed)
+                        fresh = True
                         for r in generate(part, voice):
                             if st["stop"]:
                                 return
                             a = np.asarray(r.audio, dtype=np.float32).reshape(-1)
                             if st["first"] is None:
                                 st["first"] = time.time() - t0
+                            now = time.time()
+                            if not fresh and a.size >= 0.3 * sr:  # a part's first chunk includes its setup
+                                RATES.append((now, a.size / sr / max(1e-3, now - last)))
+                            last, fresh = now, False
                             st["samples"] += a.size
                             st["raw"] += a.size / sr
                             if squeeze:
@@ -422,10 +455,7 @@ class Handler(BaseHTTPRequestHandler):
                 with cv:
                     cv.wait(0.1)
                     done = st["done"]
-                    # Hold ~1.5 s of audio and a wide margin before starting: Infinite Flight shares
-                    # the graphics chip, and when it takes more mid-line, generation slows and
-                    # playback would otherwise run dry (stutters, clipped words).
-                    if not started and (done or st["buffered"] >= 1.5):
+                    if not started and (done or st["buffered"] >= 0.7):
                         if done:
                             started = True
                         else:
@@ -433,10 +463,9 @@ class Handler(BaseHTTPRequestHandler):
                             per_char = st["raw_done"] / st["chars_done"] if st["chars_done"] else PER_CHAR.get(voice, 0.075)
                             est = max(st["raw"], per_char * total_chars)
                             rate = st["raw"] / max(0.05, time.time() - st["gen_start"])
-                            left = max(0.0, est - st["raw"]) / max(0.05, rate)  # wall s still to generate
                             # share left after squeezing pauses: this call's once it has 1.5 s, else learned
                             kept = st["kept"] / st["raw"] if st["raw"] > 1.5 else KEPT.get(voice, 1.0) if radio else 1.0
-                            started = (st["buffered"] + (est - st["raw"]) * kept / speed) * 0.85 >= left * 1.5 + 0.5
+                            started = can_start(st["buffered"], st["raw"], est, kept, speed, rate, slow_rate(time.time()))
                     batch = []
                     if started:
                         batch, ready[:] = ready[:], []
