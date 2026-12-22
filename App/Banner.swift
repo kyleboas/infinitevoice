@@ -88,6 +88,17 @@ final class BannerReader: @unchecked Sendable {
             // second later, so it is confirmed and spoken as soon as possible.
             if currentYellow || Self.involvesMe(text) { readNow = true }
         }
+        if !queued { prepareCurrent() }
+    }
+
+    /// Start making the voice from the first read, while the second read confirms it. If the
+    /// text turns out different, commit() queues the right text and this one is thrown away.
+    private func prepareCurrent() {
+        // The first call on a new frequency can change the controller's accent; a re-read of a
+        // call already spoken is not spoken again.
+        if let f = Self.facility(in: current), !Self.sameFacility(f, frequency) { return }
+        if recent.contains(where: { Date().timeIntervalSince($0.at) <= 10 && Self.roughlySame($0.text, current) }) { return }
+        speaker.prepare(Self.phraseology(current), voice: Self.voice(for: current, keep: false))
     }
 
     /// Set to read the banner on the next tick (every 150 ms) even if the picture hasn't changed.
@@ -128,6 +139,7 @@ final class BannerReader: @unchecked Sendable {
         recent.removeAll { Date().timeIntervalSince($0.at) > 10 }
         if let i = recent.firstIndex(where: { Self.roughlySame($0.text, current) }) {
             recent[i].at = Date()
+            speaker.discardPrepared()
             return
         }
         recent.append((current, Date()))
@@ -675,7 +687,7 @@ final class BannerReader: @unchecked Sendable {
 
     /// The controller uses the voice picked in the menu. Each pilot callsign is given its own
     /// voice the first time it is heard and keeps it from then on (saved across restarts).
-    static func voice(for text: String) -> String {
+    static func voice(for text: String, keep: Bool = true) -> String {
         let atc = atcVoice()
         let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         guard let head = parts.first?.lowercased() else { return atc }
@@ -685,7 +697,7 @@ final class BannerReader: @unchecked Sendable {
         guard let who, let call = callsign(who) else { return atc }
         // Your own callsign always uses your voice, which no one else is given.
         if let mine = myCallsign, CallsignVoices.sameCallsign(call, mine) { return myVoice }
-        return CallsignVoices.shared.voice(for: call, accent: Accents.group(for: who), avoiding: [atc, myVoice])
+        return CallsignVoices.shared.voice(for: call, accent: Accents.group(for: who), avoiding: [atc, myVoice], keep: keep)
     }
 
     /// The controller's voice: one with the accent of the airport you're talking to (British at
@@ -819,13 +831,18 @@ final class CallsignVoices: @unchecked Sendable {
     private static let key = "bannerCallsignVoices"
     private let lock = NSLock()
     private var map: [String: [String: Any]]   // callsign → ["voice": speaker, "seen": time]
+    private var tentative: [String: String] = [:]   // picked from an unconfirmed read, not saved
 
     init() { map = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: [String: Any]] ?? [:] }
 
     /// `accent` is a voice group ("british", "irish", ...) from the airline or registration;
     /// nil = unknown, any voice.
-    func voice(for call: String, accent: String?, avoiding reserved: Set<String>) -> String {
+    /// `keep` false: the callsign comes from an unconfirmed read, so nothing is saved (a misread
+    /// must not use up a voice), but the same voice is given once it is confirmed.
+    func voice(for call: String, accent: String?, avoiding reserved: Set<String>, keep: Bool = true) -> String {
         lock.withLock {
+            let saved = map
+            defer { if keep { tentative = [:]; save() } else { map = saved } }
             // Natural voices only: pitch-shifted copies ("speaker@-200") sounded robotic, so when
             // every voice is taken, pilots share one instead. Old saved "@" choices are replaced.
             let base = InfiniteVoices.all.map(\.speaker).filter { !reserved.contains($0) }
@@ -840,13 +857,13 @@ final class CallsignVoices: @unchecked Sendable {
             }
             if let v = map[key]?["voice"] as? String, voices.contains(v) {
                 map[key]?["seen"] = Date().timeIntervalSince1970
-                save()
                 return v
             }
             let taken = Set(map.values.compactMap { $0["voice"] as? String })
             // Natural pitch first while there are free voices; shifted ones after.
             let free = voices.filter { !taken.contains($0) }
-            var v = free.filter { !$0.contains("@") }.randomElement() ?? free.randomElement()
+            var v = tentative[key].flatMap { free.contains($0) ? $0 : nil }
+                ?? free.filter { !$0.contains("@") }.randomElement() ?? free.randomElement()
             // An accent group has 4 voices; when all are in use, pilots of that airline share them.
             if v == nil, !group.isEmpty { v = group[Int(call.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }) % group.count] }
             if v == nil, let oldest = map.min(by: { ($0.value["seen"] as? Double ?? 0) < ($1.value["seen"] as? Double ?? 0) }) {
@@ -855,7 +872,7 @@ final class CallsignVoices: @unchecked Sendable {
             }
             let chosen = v.flatMap { voices.contains($0) ? $0 : nil } ?? voices[0]
             map[key] = ["voice": chosen, "seen": Date().timeIntervalSince1970]
-            save()
+            if !keep { tentative[key] = chosen }
             return chosen
         }
     }
@@ -870,7 +887,8 @@ final class CallsignVoices: @unchecked Sendable {
     }
 }
 
-/// Speaks banner messages one after another, streaming each from the Qwen server.
+/// Speaks banner messages one after another, streaming each from the Qwen server. The next call
+/// is generated while the current one plays, so it can follow straight on.
 /// The server applies the menu's speed and volume ("apply": true).
 final class BannerSpeaker: @unchecked Sendable {
     private let engine = AVAudioEngine()
@@ -878,12 +896,35 @@ final class BannerSpeaker: @unchecked Sendable {
     private let pitch = AVAudioUnitTimePitch()   // shifts pitch, keeps speed
     private let radio = BannerSpeaker.radioFilter()
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
-    private struct Item { let text: String; let voice: String; let frequency: String; let first: Bool; let spoken: @Sendable () -> Void }
+    private struct Item {
+        let text: String; let voice: String; let frequency: String; let first: Bool
+        let spoken: @Sendable () -> Void
+        let at = Date()
+        var ready: Line?   // already being generated, from the first read of the banner
+    }
+    /// A call being generated: its audio arrives in `audio` whether or not it is playing yet.
+    private final class Line: @unchecked Sendable {
+        var item: Item
+        let audio: AsyncStream<Data>
+        let sink: AsyncStream<Data>.Continuation
+        var fetch: Task<Void, Never>?
+        var play: Task<Void, Never>?
+        var fetched = false   // all of its audio has arrived, so the server is free
+        init(_ item: Item) {
+            self.item = item
+            (audio, sink) = AsyncStream.makeStream(of: Data.self)
+        }
+        func cancel() { fetch?.cancel(); play?.cancel() }
+    }
+    // All guarded by `lock`.
     private var pending: [Item] = []
     private var running = false
-    private var playing: Task<Void, Never>?
-    private var playingFirst = false
-    private var playingFrequency = ""
+    private var current: Line?   // playing now
+    private var upNext: Line?    // generated ahead, plays when `current` ends
+    private var prepared: Line?  // made from a first read, not confirmed yet: never played as is
+    /// Other aircraft's calls that have waited longer than this are skipped: when calls come in
+    /// faster than they can be spoken, the voice would otherwise fall minutes behind the game.
+    private static let staleAfter: TimeInterval = 15
     private let lock = NSLock()
 
     init() {
@@ -921,57 +962,153 @@ final class BannerSpeaker: @unchecked Sendable {
     /// call is playing, so it is heard straight away.
     func enqueue(_ text: String, voice: String, frequency: String = "", first: Bool = false, spoken: @escaping @Sendable () -> Void = {}) {
         lock.lock()
-        let item = Item(text: text, voice: voice, frequency: frequency, first: first, spoken: spoken)
-        if first { pending.insert(item, at: pending.firstIndex { !$0.first } ?? pending.count) } else { pending.append(item) }
+        var item = Item(text: text, voice: voice, frequency: frequency, first: first, spoken: spoken)
+        if let p = prepared {
+            if p.item.text == text, p.item.voice == voice { item.ready = p } else { p.cancel() }
+            prepared = nil
+        }
+        if first {
+            // Another aircraft's call made ready to play next goes back to waiting.
+            if let l = upNext, !l.item.first {
+                l.cancel()
+                upNext = nil
+                pending.insert(l.item, at: pending.firstIndex { !$0.first } ?? pending.count)
+            }
+            pending.insert(item, at: pending.firstIndex { !$0.first } ?? pending.count)
+        } else {
+            pending.append(item)
+        }
         let start = !running
         running = true
-        let interrupt = first && !start && !playingFirst ? playing : nil
+        let interrupt = first && current?.item.first == false ? current : nil
         lock.unlock()
         interrupt?.cancel()
-        if start { Task.detached { await self.drain() } }
+        if start { Task.detached { await self.drain() } } else { prefetch() }
+    }
+
+    /// Start generating a call read once but not confirmed yet. Only when the server is free and
+    /// nothing else is waiting, so a wrong read never delays a real call by much.
+    func prepare(_ text: String, voice: String) {
+        lock.withLock {
+            if let p = prepared, p.item.text == text, p.item.voice == voice { return }
+            prepared?.cancel()
+            prepared = nil
+            guard pending.isEmpty, upNext == nil, current?.fetched ?? true else { return }
+            prepared = begin(Item(text: text, voice: voice, frequency: "", first: false, spoken: {}))
+        }
+    }
+
+    func discardPrepared() {
+        lock.withLock { prepared?.cancel(); prepared = nil }
     }
 
     /// You changed frequency: forget calls still waiting from the old one, and cut off one playing.
     func switchFrequency(to f: String) {
+        func isOld(_ i: Item) -> Bool { !i.frequency.isEmpty && i.frequency != f }
         lock.lock()
-        let old = pending.filter { !$0.frequency.isEmpty && $0.frequency != f }
-        pending.removeAll { !$0.frequency.isEmpty && $0.frequency != f }
-        let cut = !playingFrequency.isEmpty && playingFrequency != f ? playing : nil
+        var old = pending.filter(isOld)
+        pending.removeAll(where: isOld)
+        if let l = upNext, isOld(l.item) {
+            l.cancel()
+            upNext = nil
+            old.append(l.item)
+        }
+        let cut = current.flatMap { isOld($0.item) ? $0 : nil }
         lock.unlock()
         if !old.isEmpty || cut != nil { NSLog("InfiniteVoice banner: frequency changed, dropped %d waiting", old.count + (cut == nil ? 0 : 1)) }
-        old.forEach { $0.spoken() }
+        old.forEach { $0.ready?.cancel(); $0.spoken() }
         cut?.cancel()
     }
 
-    private func next() -> Item? {
+    /// The next call to speak, skipping stale ones. Calls to or from you are never skipped, nor
+    /// is the newest call. Call with `lock` held.
+    private func popFresh() -> Item? {
+        var skipped = 0
+        while pending.count > 1, !pending[0].first, Date().timeIntervalSince(pending[0].at) > Self.staleAfter {
+            let old = pending.removeFirst()
+            old.ready?.cancel()
+            old.spoken()
+            skipped += 1
+        }
+        if skipped > 0 { NSLog("InfiniteVoice banner: running behind, skipped %d old calls", skipped) }
+        return pending.isEmpty ? nil : pending.removeFirst()
+    }
+
+    private func begin(_ item: Item) -> Line {
+        if let line = item.ready {
+            line.item = item
+            line.item.ready = nil
+            return line
+        }
+        let line = Line(item)
+        line.fetch = Task {
+            await self.download(item, into: line.sink)
+            line.sink.finish()
+            self.lock.withLock { line.fetched = true }
+            self.prefetch()
+        }
+        return line
+    }
+
+    /// Start generating the next call once the server is done with the one playing (it makes
+    /// one at a time). Only one ahead, so a call to you or a frequency change wastes little.
+    private func prefetch() {
         lock.withLock {
-            if pending.isEmpty { running = false; playing = nil; return nil }
-            return pending.removeFirst()
+            guard let c = current, c.fetched, upNext == nil, let item = popFresh() else { return }
+            upNext = begin(item)
+        }
+    }
+
+    private func next() -> Line? {
+        lock.withLock {
+            guard let line = upNext ?? popFresh().map(begin) else {
+                running = false
+                current = nil
+                return nil
+            }
+            upNext = nil
+            current = line
+            line.play = Task { await self.play(line) }
+            return line
         }
     }
 
     private func drain() async {
-        while let item = next() {
-            let t = Task { await self.speak(item.text, voice: item.voice) }
-            lock.withLock { playing = t; playingFirst = item.first; playingFrequency = item.frequency }
-            await t.value
-            item.spoken()
+        while let line = next() {
+            prefetch()   // the line may have been fully generated already
+            await line.play?.value
+            line.item.spoken()
         }
     }
 
-    private func speak(_ text: String, voice named: String) async {
-        let bits = named.split(separator: "@")
-        let voice = String(bits[0])
+    /// Streams a call's audio from the server in 0.2 s chunks.
+    private func download(_ item: Item, into sink: AsyncStream<Data>.Continuation) async {
+        let voice = String(item.voice.split(separator: "@")[0])
+        var req = URLRequest(url: InfiniteVoices.speakURL)
+        req.httpMethod = "POST"
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["text": item.text, "voice": voice, "apply": true, "radio": true])
+        guard let (bytes, _) = try? await URLSession.shared.bytes(for: req) else { return }
+        var chunk = Data()
+        do {
+            for try await b in bytes {
+                if Task.isCancelled { return }
+                chunk.append(b)
+                if chunk.count >= 4800 * 4 {
+                    sink.yield(chunk)
+                    chunk = Data()
+                }
+            }
+        } catch {}
+        sink.yield(chunk.prefix(chunk.count / 4 * 4))
+    }
+
+    private func play(_ line: Line) async {
+        let bits = line.item.voice.split(separator: "@")
         pitch.pitch = bits.count > 1 ? Float(bits[1]) ?? 0 : 0
         pitch.bypass = pitch.pitch == 0   // untouched audio unless a shift is asked for
         radio.bypass = !BannerReader.radioSound
-        var req = URLRequest(url: InfiniteVoices.speakURL)
-        req.httpMethod = "POST"
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["text": text, "voice": voice, "apply": true, "radio": true])
-        guard let (bytes, _) = try? await URLSession.shared.bytes(for: req) else { return }
         if !engine.isRunning { try? engine.start() }
         player.play()
-        var chunk = Data()
         var scheduled = 0
         let done = DispatchGroup()
         func flush(_ d: Data) {
@@ -987,19 +1124,11 @@ final class BannerSpeaker: @unchecked Sendable {
             player.scheduleBuffer(buf) { done.leave() }
             scheduled += n
         }
-        do {
-            for try await b in bytes {
-                if Task.isCancelled { break }
-                chunk.append(b)
-                if chunk.count >= 4800 * 4 {  // 0.2 s
-                    let whole = chunk.count / 4 * 4
-                    flush(chunk.prefix(whole))
-                    chunk = Data(chunk.dropFirst(whole))
-                }
-            }
-        } catch {}
+        for await d in line.audio {
+            if Task.isCancelled { break }
+            flush(d)
+        }
         if Task.isCancelled { player.stop(); return }   // cut off for a call to you
-        flush(chunk.prefix(chunk.count / 4 * 4))
         // Wait until this message has finished playing before the next one starts.
         // If playback stalls (the audio was stopped under us), give up on this line well after
         // it should have ended, so the calls behind it are still spoken.
