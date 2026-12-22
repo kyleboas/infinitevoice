@@ -21,8 +21,7 @@ final class BannerReader: @unchecked Sendable {
     let speaker = BannerSpeaker()
 
     static let enabledKey = "bannerReaderEnabled"
-    static let atcVoiceKey = "bannerATCVoice"
-    static let myCallsignKey = "bannerMyCallsign"
+    static let myCallsignKey = "bannerLearnedCallsign"
     static let myVoiceKey = "bannerMyVoice"
     static let radioSoundKey = "bannerRadioSound"
     static var radioSound: Bool { UserDefaults.standard.object(forKey: radioSoundKey) as? Bool ?? true }
@@ -104,11 +103,22 @@ final class BannerReader: @unchecked Sendable {
     /// Set to read the banner on the next tick (every 150 ms) even if the picture hasn't changed.
     private var readNow = false
 
-    /// Your callsign as typed in the menu, or else as learned from the last yellow call (one
-    /// addressed to you). Kept only while the app runs.
-    nonisolated(unsafe) static var learnedCallsign: String?
-    static var myCallsign: String? {
-        UserDefaults.standard.string(forKey: myCallsignKey).flatMap { $0.isEmpty ? nil : callsign($0) } ?? learnedCallsign
+    /// Your callsign, learned from yellow calls (Infinite Flight's colour for calls to you) and
+    /// remembered, so your first call of the next flight is known too if you keep the callsign.
+    static var myCallsign: String? { UserDefaults.standard.string(forKey: myCallsignKey) }
+    nonisolated(unsafe) private static var learnedThisRun = false
+    nonisolated(unsafe) private static var candidate: String?
+
+    /// The first yellow call since the app opened sets your callsign. After that a different one
+    /// needs two yellow calls in a row, so one false yellow can't make another pilot "you".
+    static func learnCallsign(_ c: String) {
+        if learnedThisRun, let mine = myCallsign {
+            if CallsignVoices.sameCallsign(c, mine) { candidate = nil; return }
+            guard let seen = candidate, CallsignVoices.sameCallsign(c, seen) else { candidate = c; return }
+        }
+        candidate = nil
+        learnedThisRun = true
+        UserDefaults.standard.set(c, forKey: myCallsignKey)
     }
 
     /// The callsign a call is from or to: "Heathrow Ground, Speedbird 12, …" (pilot calling),
@@ -132,7 +142,7 @@ final class BannerReader: @unchecked Sendable {
     private func commit() {
         guard !queued, !current.isEmpty else { return }
         queued = true
-        if currentYellow, let c = Self.callsignIn(current) { Self.learnedCallsign = c }
+        if currentYellow, let c = Self.callsignIn(current) { Self.learnCallsign(c) }
         let priority = currentYellow || Self.involvesMe(current)
         // The same call read again within a few seconds (the banner blinked, a noisy read like
         // "tum left heaaling", or the "Turn Left Heading 030, N123AB" echo) is not a new call.
@@ -145,9 +155,12 @@ final class BannerReader: @unchecked Sendable {
         recent.append((current, Date()))
         // A call naming a different facility means you changed frequency: calls still waiting
         // from the old one are dropped. The facility's airport sets the controller's accent.
-        if let f = Self.facility(in: current), !Self.sameFacility(f, frequency) {
-            frequency = f
-            speaker.switchFrequency(to: f)
+        if let f = Self.facility(in: current) {
+            if !Self.sameFacility(f, frequency) {
+                frequency = f
+                speaker.switchFrequency(to: f)
+            }
+            // Looked up on every call, so a misread airport name is put right by the next one.
             if let a = Airports.accent(forFacility: f) { Self.atcAccent = a }
         }
         let spoken = Self.phraseology(current)
@@ -685,8 +698,8 @@ final class BannerReader: @unchecked Sendable {
     private static let facilityWords = ["ground", "tower", "approach", "departure", "center", "centre",
                                         "unicom", "traffic", "clearance", "delivery", "atis", "radio", "control"]
 
-    /// The controller uses the voice picked in the menu. Each pilot callsign is given its own
-    /// voice the first time it is heard and keeps it from then on (saved across restarts).
+    /// The controller has the accent of the country you're in (atcVoice). Each pilot callsign is
+    /// given its own voice the first time it is heard and keeps it from then on (saved across restarts).
     static func voice(for text: String, keep: Bool = true) -> String {
         let atc = atcVoice()
         let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -701,15 +714,12 @@ final class BannerReader: @unchecked Sendable {
     }
 
     /// The controller's voice: one with the accent of the airport you're talking to (British at
-    /// Heathrow), the same sex as the menu's controller voice. Elsewhere, the menu's voice.
+    /// Heathrow), never the same as yours. American until an airport is named, and in countries
+    /// there are no voices for.
     static func atcVoice() -> String {
-        let menu = UserDefaults.standard.string(forKey: atcVoiceKey) ?? InfiniteVoices.all[0].speaker
-        guard let accent = atcAccent, !accent.isEmpty else { return menu }
-        let base = String(menu.split(separator: "@")[0])
-        if base.hasPrefix(accent + "_") { return menu }
-        let female = base.contains("_female_")
-        let choices = InfiniteVoices.all.map(\.speaker).filter { $0.hasPrefix(accent + "_") }
-        return choices.first { $0.contains("_female_") == female } ?? choices.first ?? menu
+        let accent = atcAccent.flatMap { $0.isEmpty ? nil : $0 } ?? "american"
+        let mine = myVoice
+        return InfiniteVoices.all.map(\.speaker).first { $0.hasPrefix(accent + "_") && $0 != mine } ?? InfiniteVoices.all[0].speaker
     }
 
     /// The end of a readback is just the callsign: "Delta 2325", "Bee Line 410 Heavy", "N456NY".
