@@ -6,7 +6,8 @@ InfiniteVoice reads each call from Infinite Flight's message banner and speaks i
 
 - **Every pilot keeps one voice.** Each callsign is given its own voice the first time it's heard and keeps it.
 - **Pilots sound like where they fly from.** A British Airways pilot gets a British accent, Lufthansa a German one, Air India an Indian one, and so on. Registrations work too: N-numbers are American, G- British, C- Canadian.
-- **The controller has one voice, and you have your own.**
+- **Controllers sound like the country you're in.** Heathrow is British, Frankfurt German, Tokyo Japanese. Countries without a matching voice get an American one.
+- **You have your own voice.**
 - **Calls are read the way they're said on the radio.** "N123AB, descend and maintain 4,000ft, taxi via KF, B" becomes "November one two three Alfa Bravo, descend and maintain four thousand, taxi via Kilo Foxtrot, Bravo".
 - **Calls to you (shown in yellow) jump the queue.**
 - **It starts and stops with Infinite Flight.** It runs only while the game is open, then frees its memory.
@@ -59,10 +60,10 @@ This build also includes an optional extension that adds the voices to the Mac's
 
 Click the menu bar icon:
 
-- **Speak Infinite Flight's message banner:** the on/off switch. Turning it off stops reading the screen.
-- **Controller voice:** the voice used for ATC.
-- **Your callsign / Your voice:** type your callsign as it appears in the game (for example `N123AB` or `Delta 2041`). Your own calls are then spoken in the voice you pick here, which is never given to anyone else.
-- **Speed and volume** for all voices.
+- **InfiniteVoice:** the on/off switch, with a status line below it. Turning it off stops reading the screen.
+- **Your voice:** the voice for your own calls, which is never given to anyone else. The play button lets you hear it. Your callsign is picked up from the calls addressed to you (shown in yellow), so with a new callsign, calls you make before the first one of those may use another voice.
+- **Speed and volume** for all voices, from the next call.
+- **Radio sound:** makes calls sound like they come over an aircraft radio.
 - **Waiting calls:** calls read but not yet spoken. Each one disappears as soon as it has been spoken.
 
 It's normal for macOS to show the purple screen-recording icon in the menu bar while Infinite Flight is open. Only the Infinite Flight window is captured, and only a strip at the top where the banner appears. The images are read on your Mac and thrown away. Nothing is recorded, saved or sent anywhere.
