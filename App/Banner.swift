@@ -23,8 +23,6 @@ final class BannerReader: @unchecked Sendable {
     static let enabledKey = "bannerReaderEnabled"
     static let myCallsignKey = "bannerLearnedCallsign"
     static let myVoiceKey = "bannerMyVoice"
-    static let radioSoundKey = "bannerRadioSound"
-    static var radioSound: Bool { UserDefaults.standard.object(forKey: radioSoundKey) as? Bool ?? true }
     static var myVoice: String { UserDefaults.standard.string(forKey: myVoiceKey) ?? InfiniteVoices.all[1].speaker }
 
     var enabled: Bool { UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true }
@@ -883,7 +881,7 @@ final class BannerSpeaker: @unchecked Sendable {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private let pitch = AVAudioUnitTimePitch()   // shifts pitch, keeps speed
-    private let radio = BannerSpeaker.radioFilter()
+    private let noise = RadioNoise()             // silent unless the radio sound has noise
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
     private struct Item {
         let text: String; let voice: String; let frequency: String; let first: Bool
@@ -898,6 +896,7 @@ final class BannerSpeaker: @unchecked Sendable {
         let sink: AsyncStream<Data>.Continuation
         var fetch: Task<Void, Never>?
         var play: Task<Void, Never>?
+        var volume: Float = 1 // the menu's volume, already in the audio; set before any audio arrives
         var fetched = false   // all of its audio has arrived, so the server is free
         init(_ item: Item) {
             self.item = item
@@ -919,10 +918,11 @@ final class BannerSpeaker: @unchecked Sendable {
     init() {
         engine.attach(player)
         engine.attach(pitch)
-        engine.attach(radio)
+        let noiseNode = noise.node(format: format)
+        engine.attach(noiseNode)
         engine.connect(player, to: pitch, format: format)
-        engine.connect(pitch, to: radio, format: format)
-        engine.connect(radio, to: engine.mainMixerNode, format: format)
+        engine.connect(pitch, to: engine.mainMixerNode, format: format)
+        engine.connect(noiseNode, to: engine.mainMixerNode, format: format)
         // macOS stops the engine when the audio setup changes (output device, audio plug-ins);
         // the line playing would then never finish and every later call would wait behind it.
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
@@ -931,20 +931,6 @@ final class BannerSpeaker: @unchecked Sendable {
             self.player.stop()
             try? self.engine.start()
         }
-    }
-
-    /// Aviation VHF radio sound: only 400 Hz to 3 kHz gets through, with the mid-range
-    /// pushed forward the way a headset speaker sounds. Gain makes up for the cut lows.
-    static func radioFilter() -> AVAudioUnitEQ {
-        let eq = AVAudioUnitEQ(numberOfBands: 4)
-        let b = eq.bands
-        b[0].filterType = .highPass; b[0].frequency = 400; b[0].bandwidth = 0.5
-        b[1].filterType = .highPass; b[1].frequency = 400; b[1].bandwidth = 0.5   // twice = steep cut
-        b[2].filterType = .lowPass;  b[2].frequency = 3000; b[2].bandwidth = 0.5
-        b[3].filterType = .parametric; b[3].frequency = 1800; b[3].bandwidth = 1.0; b[3].gain = 4
-        b.forEach { $0.bypass = false }
-        eq.globalGain = 4
-        return eq
     }
 
     /// `first`: a call to you. It goes ahead of everything waiting, and cuts off whatever other
@@ -1031,7 +1017,7 @@ final class BannerSpeaker: @unchecked Sendable {
         }
         let line = Line(item)
         line.fetch = Task {
-            await self.download(item, into: line.sink)
+            await self.download(item, into: line)
             line.sink.finish()
             self.lock.withLock { line.fetched = true }
             self.prefetch()
@@ -1073,12 +1059,14 @@ final class BannerSpeaker: @unchecked Sendable {
     /// Streams a call's audio from the server in 20 ms chunks. Small, because the server may stop
     /// at a pause while it makes the next phrase: whatever doesn't fill a chunk waits until then,
     /// and must be no more than the silence at the end of the phrase.
-    private func download(_ item: Item, into sink: AsyncStream<Data>.Continuation) async {
+    private func download(_ item: Item, into line: Line) async {
+        let sink = line.sink
         let voice = String(item.voice.split(separator: "@")[0])
         var req = URLRequest(url: InfiniteVoices.speakURL)
         req.httpMethod = "POST"
         req.httpBody = try? JSONSerialization.data(withJSONObject: ["text": item.text, "voice": voice, "apply": true, "radio": true])
-        guard let (bytes, _) = try? await URLSession.shared.bytes(for: req) else { return }
+        guard let (bytes, response) = try? await URLSession.shared.bytes(for: req) else { return }
+        if let v = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-Volume").flatMap(Float.init) { line.volume = v }
         var chunk = Data()
         do {
             for try await b in bytes {
@@ -1097,11 +1085,14 @@ final class BannerSpeaker: @unchecked Sendable {
         let bits = line.item.voice.split(separator: "@")
         pitch.pitch = bits.count > 1 ? Float(bits[1]) ?? 0 : 0
         pitch.bypass = pitch.pitch == 0   // untouched audio unless a shift is asked for
-        radio.bypass = !BannerReader.radioSound
         if !engine.isRunning { try? engine.start() }
         player.play()
         var scheduled = 0
         let done = DispatchGroup()
+        let style = RadioSound.Style.chosen   // a change in the menu applies from the next call
+        var radio: RadioVoice?                // modern and noisy
+        var filter = style == .original ? RadioFilter() : nil
+        defer { noise.close() }  // however the call ends
         func flush(_ d: Data) {
             let n = d.count / 4
             guard n > 0, let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n)) else { return }
@@ -1110,13 +1101,22 @@ final class BannerSpeaker: @unchecked Sendable {
                 let src = raw.bindMemory(to: Float.self)
                 let dst = buf.floatChannelData![0]
                 for i in 0..<n { dst[i] = src[i] }
+                radio?.process(dst, n)
+                filter?.process(dst, n)
             }
             done.enter()
-            player.scheduleBuffer(buf) { done.leave() }
+            player.scheduleBuffer(buf, completionCallbackType: .dataPlayedBack) { _ in done.leave() }
             scheduled += n
         }
         for await d in line.audio {
             if Task.isCancelled { break }
+            if scheduled == 0, !d.isEmpty, style == .modern || style == .noisy {
+                let controller = line.item.voice == BannerReader.atcVoice()
+                let station = RadioSound.Station(voice: line.item.voice, controller: controller, noisy: style == .noisy)
+                noise.open(station, volume: line.volume)
+                flush(Data(count: Int(RadioSound.leadIn * RadioSound.rate) * 4))
+                radio = RadioVoice(station, volume: line.volume)
+            }
             flush(d)
         }
         if Task.isCancelled { player.stop(); return }   // cut off for a call to you
@@ -1137,6 +1137,10 @@ final class BannerSpeaker: @unchecked Sendable {
                 }
             }
         } onCancel: { node.stop() }
+        if radio != nil {
+            noise.close()
+            try? await Task.sleep(for: .seconds(RadioSound.gap))   // the squelch closes before the next call
+        }
     }
 }
 

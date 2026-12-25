@@ -56,7 +56,7 @@ struct ContentView: View {
     @State private var modelError = ""
     @State private var previewing: String?   // the voice being fetched
     @AppStorage(BannerReader.enabledKey) private var bannerOn = true
-    @AppStorage(BannerReader.radioSoundKey) private var radioSound = true
+    @AppStorage(RadioSound.Style.key) private var radioStyle = RadioSound.Style.standard
     @AppStorage(BannerReader.myVoiceKey) private var myVoice = InfiniteVoices.all[1].speaker
     @State private var bannerStatus = BannerReader.shared.status
     @State private var bannerRecent: [BannerHistory.Entry] = []
@@ -156,10 +156,17 @@ struct ContentView: View {
                         Text("\(Int((Self.snapped(volume) * 100).rounded()))%").monospacedDigit().frame(width: 44, alignment: .trailing)
                     }
                 }
+                GridRow {
+                    Text("Radio sound")
+                    Picker("Radio sound", selection: $radioStyle) {
+                        ForEach(RadioSound.Style.allCases, id: \.self) { s in Text(s.name).tag(s) }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
 
             HStack {
-                Toggle("Radio sound", isOn: $radioSound)
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }

@@ -833,6 +833,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("X-Sample-Rate", str(SR))
+        self.send_header("X-Volume", str(settings["volume"] if req.get("apply") else 1.0))
         self.end_headers()
         if not text:
             return
