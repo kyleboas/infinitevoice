@@ -101,7 +101,7 @@ Each voice is copied from a short clip of a real speaker reading the same paragr
   - `~/Library/Logs/InfiniteVoice/server.log`: the voice server (which model and voice, how long, how fast; never what was said).
   - The app's status messages: `log stream --predicate 'process == "InfiniteVoice"'` in Terminal.
   - Source builds log to `/tmp/infinitevoice-app.log`, `/tmp/infinitevoice.log` and `/tmp/infinitevoice-watch.log`.
-- **To update:** run `infinitevoice update`, or the install command again. When a new version is out, the menu also shows "InfiniteVoice 1.5 is available" with an **Update** button that does the same. `infinitevoice version` shows what you have. After an update, macOS asks for Screen Recording permission again (the app isn't signed with an Apple certificate, so macOS sees each version as new): turn InfiniteVoice off and on again under **Privacy & Security → Screen & System Audio Recording**. The update log is `~/Library/Logs/InfiniteVoice/update.log`. From source: `git pull`, then `./install-from-source.sh`.
+- **To update:** run `infinitevoice update`, or the install command again. When a new version is out, the menu also shows "InfiniteVoice 1.6 is available" with an **Update** button that does the same. `infinitevoice version` shows what you have. After an update, macOS asks for Screen Recording permission again (the app isn't signed with an Apple certificate, so macOS sees each version as new): turn InfiniteVoice off and on again under **Privacy & Security → Screen & System Audio Recording**. The update log is `~/Library/Logs/InfiniteVoice/update.log`. From source: `git pull`, then `./install-from-source.sh`.
 
 ## Uninstall
 
