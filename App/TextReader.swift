@@ -65,6 +65,7 @@ final class TextReader: @unchecked Sendable {
     // MARK: Building the accurate reader's model
 
     private static let requestedBy = "textModelRequestedBy"   // process id of the app that wants it
+    private static let requestedAt = "textModelRequestedAt"   // and when it asked
     private static let builtFor = "textModelBuiltFor"         // the same, once it is built
 
     /// Starts loading the accurate reader, unless that is under way or failed a moment ago.
@@ -77,6 +78,7 @@ final class TextReader: @unchecked Sendable {
         guard go else { return }
         let me = Int(ProcessInfo.processInfo.processIdentifier)
         UserDefaults.standard.removeObject(forKey: Self.builtFor)
+        UserDefaults.standard.set(Date(), forKey: Self.requestedAt)
         UserDefaults.standard.set(me, forKey: Self.requestedBy)
         UserDefaults.standard.synchronize()
         NSLog("InfiniteVoice banner: loading the accurate text reader, using the basic one meanwhile")
@@ -109,12 +111,14 @@ final class TextReader: @unchecked Sendable {
     }
 
     /// Called first thing when the app starts. If a running copy of the app asked for the model,
-    /// this copy only builds it and quits.
+    /// this copy only builds it and quits. It must never go on to open as a second InfiniteVoice,
+    /// so whether the other copy runs is asked of the system itself: the list of running apps
+    /// (NSRunningApplication) can miss a copy that opened a moment ago.
     static func buildModelIfAsked() {
         let asker = UserDefaults.standard.integer(forKey: requestedBy)
         guard asker > 0, asker != Int(ProcessInfo.processInfo.processIdentifier),
-              let app = NSRunningApplication(processIdentifier: pid_t(asker)), !app.isTerminated,
-              app.bundleIdentifier == Bundle.main.bundleIdentifier else { return }
+              let at = UserDefaults.standard.object(forKey: requestedAt) as? Date, abs(at.timeIntervalSinceNow) < 600,
+              kill(pid_t(asker), 0) == 0 || errno == EPERM else { return }
         let req = request(.accurate)
         guard let img = sample(), (try? VNImageRequestHandler(cgImage: img).perform([req])) != nil,
               req.results?.isEmpty == false else { exit(1) }
