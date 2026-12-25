@@ -67,7 +67,7 @@ final class TextReader: @unchecked Sendable {
     private static let requestedBy = "textModelRequestedBy"   // process id of the app that wants it
     private static let requestedAt = "textModelRequestedAt"   // and when it asked
     private static let builder = "textModelBuilder"           // process id of the copy building it
-    private static let builtBy = "textModelBuiltBy"           // the same, once it is built
+    private static let builtAt = "textModelBuiltAt"           // when a copy last finished building it
 
     /// Starts loading the accurate reader, unless that is under way or failed a moment ago.
     func load() {
@@ -101,11 +101,15 @@ final class TextReader: @unchecked Sendable {
         }
     }
 
+    /// `copy` can be gone already (its process id is then -1): with the model built before, it
+    /// takes a fraction of a second. So what counts is whether one was built since it was asked for.
     private func wait(for copy: pid_t, since: Date) {
         DispatchQueue.global(qos: .utility).async { [self] in
             while Self.running(copy) { Thread.sleep(forTimeInterval: 0.5) }
             UserDefaults.standard.synchronize()
-            loaded(copy > 0 && UserDefaults.standard.integer(forKey: Self.builtBy) == Int(copy), since: since)
+            let asked = UserDefaults.standard.object(forKey: Self.requestedAt) as? Date ?? since
+            let built = UserDefaults.standard.object(forKey: Self.builtAt) as? Date ?? .distantPast
+            loaded(built >= asked, since: since)
         }
     }
 
@@ -139,7 +143,7 @@ final class TextReader: @unchecked Sendable {
         let req = request(.accurate)
         guard let img = sample(), (try? VNImageRequestHandler(cgImage: img).perform([req])) != nil,
               req.results?.isEmpty == false else { exit(1) }
-        UserDefaults.standard.set(me, forKey: builtBy)
+        UserDefaults.standard.set(Date(), forKey: builtAt)
         UserDefaults.standard.synchronize()
         exit(0)
     }
