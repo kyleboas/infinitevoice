@@ -93,6 +93,7 @@ Each voice is copied from a short clip of a real speaker reading the same paragr
 - **Nothing is spoken:**
   - Check that the switch in the menu is on, and that Screen Recording is allowed for InfiniteVoice.
   - The menu shows a status line, such as "Waiting for Infinite Flight" or "Needs Screen Recording permission".
+- **It stops speaking, or keeps restarting:** check free disk space. When the disk is nearly full, macOS empties apps' caches and quits the apps to do it, which breaks text recognition. InfiniteVoice then falls back to a simpler text reader, but calls can still be missed until you free up space.
 - **Logs:**
   - `~/Library/Logs/InfiniteVoice/server.log`: the voice server (which voice, how long, how fast; never what was said).
   - The app's status messages: `log stream --predicate 'process == "InfiniteVoice"'` in Terminal.

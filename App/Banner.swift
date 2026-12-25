@@ -418,47 +418,71 @@ final class BannerReader: @unchecked Sendable {
 
     /// The text, and whether it is drawn in yellow (Infinite Flight's colour for calls to you).
     private func recognize(_ buf: CVPixelBuffer) -> (String, Bool) {
-        let req = textRequest()
-        do {
-            try VNImageRequestHandler(cvPixelBuffer: buf, options: [:]).perform([req])
-            ocrFailures = 0
-        } catch {
-            // The text model can fail to load (seen when the Mac is short of memory) and then
-            // every read comes back empty. Start over with a new request; after a few failures
-            // let Vision pick the device instead of forcing the processor.
-            ocrFailures += 1
-            textReq = nil
-            if ocrFailures >= 3 && ocrOnCPU {
-                ocrOnCPU = false
-                NSLog("InfiniteVoice banner: text reader failing on the processor, using the default device")
-            }
-            if ocrFailures == 1 || ocrFailures % 100 == 0 {
-                NSLog("InfiniteVoice banner: text reader error (%d): %@", ocrFailures, String(describing: error))
-            }
-            return ("", false)
-        }
+        guard let req = performRead(buf) else { return ("", false) }
         let lines = (req.results ?? []).compactMap { o in o.topCandidates(1).first.map { (o.boundingBox, $0) } }
             .filter { $0.1.confidence >= 0.3 }
         let aspect = CGFloat(CVPixelBufferGetWidth(buf)) / CGFloat(max(1, CVPixelBufferGetHeight(buf)))
         let found = Self.bannerPieces(lines.flatMap { Self.pieces(of: $0.1, box: $0.0, aspect: aspect) }
             .filter { Self.sentenceLike($0.text) }, aspect: aspect)
-        let text = found.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        var text = found.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        if basicReader { text = Self.fixDigits(text) }
         let yellow = found.contains { Self.isYellow(buf, $0.box) }
         return (text, yellow)
     }
 
+    /// Reads the strip. When the Mac's disk is nearly full, macOS empties apps' caches, and the
+    /// compiled model of the accurate reader is in there: every later read then fails until the app
+    /// is opened again. The basic reader needs no compiled model, so it takes over for this run.
+    private func performRead(_ buf: CVPixelBuffer) -> VNRecognizeTextRequest? {
+        for _ in 0..<3 {
+            let req = textRequest()
+            do {
+                try VNImageRequestHandler(cvPixelBuffer: buf, options: [:]).perform([req])
+                ocrFailures = 0
+                if !basicReader { UserDefaults.standard.removeObject(forKey: Self.loadingKey) }
+                return req
+            } catch {
+                ocrFailures += 1
+                textReq = nil
+                if ocrFailures == 1 || ocrFailures % 100 == 0 {
+                    NSLog("InfiniteVoice banner: text reader error (%d): %@", ocrFailures, String(describing: error))
+                }
+                if basicReader { return nil }
+                if ocrFailures >= 2 {
+                    basicReader = true
+                    NSLog("InfiniteVoice banner: accurate text reader stopped working, using the basic one")
+                }
+            }
+        }
+        return nil
+    }
+
     private var textReq: VNRecognizeTextRequest?
-    private var ocrOnCPU = true
     private var ocrFailures = 0
+
+    /// Set while the accurate reader's model loads. After a cache purge macOS compiles it again,
+    /// which takes a minute or more, and nothing can be read meanwhile. On a full disk macOS also
+    /// quits the app every few seconds, so that load never finished. Still set from a recent run
+    /// means it was cut short: this run uses the basic reader, which is ready at once.
+    private static let loadingKey = "textReaderLoadingSince"
+    private lazy var basicReader: Bool = {
+        if let since = UserDefaults.standard.object(forKey: Self.loadingKey) as? Date,
+           (0..<1800).contains(Date().timeIntervalSince(since)) {
+            NSLog("InfiniteVoice banner: loading the accurate text reader was cut short last time, using the basic one")
+            return true
+        }
+        UserDefaults.standard.set(Date(), forKey: Self.loadingKey)
+        return false
+    }()
 
     /// One request kept between reads, so the text model is loaded once rather than every frame.
     private func textRequest() -> VNRecognizeTextRequest {
         if let r = textReq { return r }
         let req = VNRecognizeTextRequest()
-        req.recognitionLevel = .accurate
+        req.recognitionLevel = basicReader ? .fast : .accurate
         req.usesLanguageCorrection = false
         // On the processor, so the graphics chip stays free for the voices and the game.
-        if ocrOnCPU, let stages = try? req.supportedComputeStageDevices {
+        if let stages = try? req.supportedComputeStageDevices {
             for (stage, devices) in stages {
                 if let cpu = devices.first(where: { if case .cpu = $0 { return true } else { return false } }) {
                     try? req.setComputeDevice(cpu, for: stage)
@@ -467,6 +491,12 @@ final class BannerReader: @unchecked Sendable {
         }
         textReq = req
         return req
+    }
+
+    /// The basic reader's usual slips inside numbers: "4,OOOft" is 4,000ft, "Runway 0gL" is 09L.
+    static func fixDigits(_ text: String) -> String {
+        text.replacing(#/\d,?O+/#) { $0.output.replacing("O", with: "0") }
+            .replacing(#/(\d)g(?=[LRC\d]|\b)/#) { "\($0.output.1)9" }
     }
 
     struct Piece { var text: String; var box: CGRect }
