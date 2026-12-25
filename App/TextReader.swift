@@ -66,7 +66,8 @@ final class TextReader: @unchecked Sendable {
 
     private static let requestedBy = "textModelRequestedBy"   // process id of the app that wants it
     private static let requestedAt = "textModelRequestedAt"   // and when it asked
-    private static let builtFor = "textModelBuiltFor"         // the same, once it is built
+    private static let builder = "textModelBuilder"           // process id of the copy building it
+    private static let builtBy = "textModelBuiltBy"           // the same, once it is built
 
     /// Starts loading the accurate reader, unless that is under way or failed a moment ago.
     func load() {
@@ -76,13 +77,17 @@ final class TextReader: @unchecked Sendable {
             return true
         }
         guard go else { return }
-        let me = Int(ProcessInfo.processInfo.processIdentifier)
-        UserDefaults.standard.removeObject(forKey: Self.builtFor)
+        let started = Date()
+        // The app was closed and opened again while a copy was still building: wait for that one.
+        let building = pid_t(UserDefaults.standard.integer(forKey: Self.builder))
+        if building != ProcessInfo.processInfo.processIdentifier, Self.running(building), Self.askedRecently {
+            NSLog("InfiniteVoice banner: the accurate text reader is already being loaded, using the basic one meanwhile")
+            return wait(for: building, since: started)
+        }
         UserDefaults.standard.set(Date(), forKey: Self.requestedAt)
-        UserDefaults.standard.set(me, forKey: Self.requestedBy)
+        UserDefaults.standard.set(Int(ProcessInfo.processInfo.processIdentifier), forKey: Self.requestedBy)
         UserDefaults.standard.synchronize()
         NSLog("InfiniteVoice banner: loading the accurate text reader, using the basic one meanwhile")
-        let started = Date()
         let how = NSWorkspace.OpenConfiguration()
         how.createsNewApplicationInstance = true
         how.activates = false
@@ -92,17 +97,31 @@ final class TextReader: @unchecked Sendable {
                 NSLog("InfiniteVoice banner: could not load the accurate text reader: %@", String(describing: error))
                 return loaded(false, since: started)
             }
-            DispatchQueue.global(qos: .utility).async { [self] in
-                while !app.isTerminated, !(kill(app.processIdentifier, 0) != 0 && errno == ESRCH) { Thread.sleep(forTimeInterval: 0.5) }
-                UserDefaults.standard.synchronize()
-                loaded(UserDefaults.standard.integer(forKey: Self.builtFor) == me, since: started)
-            }
+            wait(for: app.processIdentifier, since: started)
         }
+    }
+
+    private func wait(for copy: pid_t, since: Date) {
+        DispatchQueue.global(qos: .utility).async { [self] in
+            while Self.running(copy) { Thread.sleep(forTimeInterval: 0.5) }
+            UserDefaults.standard.synchronize()
+            loaded(copy > 0 && UserDefaults.standard.integer(forKey: Self.builtBy) == Int(copy), since: since)
+        }
+    }
+
+    /// Asked of the system itself: the list of running apps (NSRunningApplication) can miss a
+    /// copy that opened a moment ago. (A sandboxed app may ask, but gets EPERM for "yes".)
+    private static func running(_ pid: pid_t) -> Bool { pid > 0 && (kill(pid, 0) == 0 || errno == EPERM) }
+
+    /// Process ids are used again after a while, so an old note of one means nothing.
+    private static var askedRecently: Bool {
+        (UserDefaults.standard.object(forKey: requestedAt) as? Date).map { abs($0.timeIntervalSinceNow) < 600 } ?? false
     }
 
     private func loaded(_ ok: Bool, since: Date) {
         NSLog("InfiniteVoice banner: accurate text reader %@ after %.0f s", ok ? "loaded" : "not loaded, trying again later", Date().timeIntervalSince(since))
         UserDefaults.standard.removeObject(forKey: Self.requestedBy)
+        UserDefaults.standard.removeObject(forKey: Self.builder)
         lock.withLock {
             loading = false
             modelReady = ok
@@ -111,18 +130,16 @@ final class TextReader: @unchecked Sendable {
     }
 
     /// Called first thing when the app starts. If a running copy of the app asked for the model,
-    /// this copy only builds it and quits. It must never go on to open as a second InfiniteVoice,
-    /// so whether the other copy runs is asked of the system itself: the list of running apps
-    /// (NSRunningApplication) can miss a copy that opened a moment ago.
+    /// this copy only builds it and quits; it must never go on to open as a second InfiniteVoice.
     static func buildModelIfAsked() {
-        let asker = UserDefaults.standard.integer(forKey: requestedBy)
-        guard asker > 0, asker != Int(ProcessInfo.processInfo.processIdentifier),
-              let at = UserDefaults.standard.object(forKey: requestedAt) as? Date, abs(at.timeIntervalSinceNow) < 600,
-              kill(pid_t(asker), 0) == 0 || errno == EPERM else { return }
+        let asker = UserDefaults.standard.integer(forKey: requestedBy), me = Int(ProcessInfo.processInfo.processIdentifier)
+        guard asker != me, running(pid_t(asker)), askedRecently else { return }
+        UserDefaults.standard.set(me, forKey: builder)
+        UserDefaults.standard.synchronize()
         let req = request(.accurate)
         guard let img = sample(), (try? VNImageRequestHandler(cgImage: img).perform([req])) != nil,
               req.results?.isEmpty == false else { exit(1) }
-        UserDefaults.standard.set(asker, forKey: builtFor)
+        UserDefaults.standard.set(me, forKey: builtBy)
         UserDefaults.standard.synchronize()
         exit(0)
     }
