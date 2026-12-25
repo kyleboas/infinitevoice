@@ -77,7 +77,7 @@ The text of a call is kept only until it has been spoken, then deleted. It is ne
 ## How it works
 
 1. The app notices when Infinite Flight opens or quits. It shows its menu bar icon and starts the voice server while the game is open, and stops the server when it quits.
-2. The app watches the top strip of the Infinite Flight window through ScreenCaptureKit, and reads the banner text with Apple's on-device text recognition (Vision).
+2. The app watches the top strip of the Infinite Flight window through ScreenCaptureKit, and reads the banner text with Apple's on-device text recognition (Vision). Infinite Flight's calls use fixed wording, so a misread word is put back to the command word it must have been; numbers are kept as read.
 3. A call is spoken once two separate reads agree, about half a second after it appears. Cockpit labels and menus are ignored, because radio calls are sentences split by commas. Re-reads of a call already spoken are skipped.
 4. The call is rewritten in radio phraseology, given a voice by callsign and accent, and sent to the local voice server (`server/server.py`, port 8822). The server streams the speech back as it's generated, usually starting within a second. If the game leaves the graphics chip too busy to keep up, a long call is spoken phrase by phrase, waiting at its natural pauses, instead of staying silent until all of it is ready.
 
@@ -96,7 +96,8 @@ Each voice is copied from a short clip of a real speaker reading the same paragr
 - **Nothing is spoken:**
   - Check that the switch in the menu is on, and that Screen Recording is allowed for InfiniteVoice.
   - The menu shows a status line, such as "Waiting for Infinite Flight" or "Needs Screen Recording permission".
-- **It stops speaking, or keeps restarting:** check free disk space. When the disk is nearly full, macOS empties apps' caches and quits the apps to do it, which breaks text recognition. InfiniteVoice then falls back to a simpler text reader, but calls can still be missed until you free up space.
+- **It stops speaking, or keeps restarting:** check free disk space. When the disk is nearly full, macOS empties apps' caches and quits the apps to do it, which breaks text recognition. InfiniteVoice then uses a simpler, less accurate text reader while macOS rebuilds the good one, which takes a minute or more. Calls can still be missed until you free up space.
+- **Words are wrong for the first minute or two:** the first time after installing, or after a macOS update, macOS has to prepare its accurate text reader. InfiniteVoice uses the simpler one until it is ready.
 - **Logs:**
   - `~/Library/Logs/InfiniteVoice/server.log`: the voice server (which model and voice, how long, how fast; never what was said).
   - The app's status messages: `log stream --predicate 'process == "InfiniteVoice"'` in Terminal.

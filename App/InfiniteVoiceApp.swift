@@ -6,6 +6,7 @@ struct InfiniteVoiceApp: App {
 #if BUNDLED
     @StateObject private var companion = Companion.shared
     init() {
+        TextReader.buildModelIfAsked()
         Self.stayRunning()
         BannerReader.shared.start()
         DispatchQueue.main.async { Companion.shared.start() }
@@ -17,6 +18,7 @@ struct InfiniteVoiceApp: App {
     }
 #else
     init() {
+        TextReader.buildModelIfAsked()
         Self.stayRunning()
         Bridge.shared.start()
         BannerReader.shared.start()

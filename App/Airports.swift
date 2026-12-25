@@ -18,6 +18,10 @@ enum Airports {
     private static let facilityWords: Set<String> = ["ground", "tower", "approach", "departure", "center", "centre",
         "unicom", "traffic", "clearance", "delivery", "atis", "radio", "control", "airport", "international", "intl"]
 
+    /// A word in some airport's or city's name.
+    static func known(_ word: String) -> Bool { words.contains(word) }
+    private static let words = Set(table.keys.flatMap { $0.split(separator: " ").map(String.init) })
+
     /// nil when no airport is recognised (keep the accent you had).
     static func accent(forFacility facility: String) -> String? {
         let words = facility.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "'" })
