@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Sets up InfiniteVoice on this Mac: the voice server (Python + Qwen3-TTS), the menu bar app,
+# Sets up InfiniteVoice on this Mac: the voice server (Python + Pocket TTS), the menu bar app,
 # and a small watcher that runs both only while Infinite Flight is open.
 #
 #   (the ready-made app installs with: curl -fsSL https://raw.githubusercontent.com/kyleboas/infinitevoice/main/install.sh | sh)
@@ -34,13 +34,13 @@ if ! command -v uv >/dev/null; then
   echo "Installing uv (Python manager, from astral.sh)..."
   curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh >/dev/null
 fi
-# 3. Voice server: Python environment and the Qwen3-TTS model (about 1 GB, downloaded once).
+# 3. Voice server: Python environment and the Pocket TTS model (about 230 MB, downloaded once).
 if [[ ! -x server/.venv/bin/python ]]; then
   uv venv -q --seed --python 3.12 server/.venv
 fi
 uv pip install -q --python server/.venv/bin/python -r server/requirements.txt
 echo "Downloading the voice model (first time only)..."
-server/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit')"
+server/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('mlx-community/pocket-tts', revision='cbf71d5f6657bbc3f4bc02f85ee408261225bec7')"
 
 # 4. Startup files for this Mac.
 mkdir -p launch ~/Library/LaunchAgents
@@ -51,7 +51,6 @@ cat > launch/com.kyleboas.infinitevoice.server.plist <<PLIST
   <key>Label</key><string>com.kyleboas.infinitevoice.server</string>
   <key>ProgramArguments</key><array><string>$root/server/.venv/bin/python</string><string>$root/server/server.py</string></array>
   <key>WorkingDirectory</key><string>$root/server</string>
-  <key>EnvironmentVariables</key><dict><key>HF_HUB_OFFLINE</key><string>1</string></dict>
   <key>KeepAlive</key><true/>
   <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string>/tmp/infinitevoice.log</string>
