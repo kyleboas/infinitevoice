@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// Relays the speech extension's Unix socket (in the shared app-group folder) to the
-/// Qwen server on 127.0.0.1:8822. The extension isn't allowed network access, and the
+/// voice server on 127.0.0.1:8822. The extension isn't allowed network access, and the
 /// server can't enter the app-group folder, so the app sits in between.
 final class Bridge: @unchecked Sendable {
     static let shared = Bridge()

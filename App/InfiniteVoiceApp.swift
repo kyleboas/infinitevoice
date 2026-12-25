@@ -39,10 +39,19 @@ struct InfiniteVoiceApp: App {
     }
 }
 
+/// The voice models the server can use (MODELS in server/server.py).
+enum VoiceModel: String, CaseIterable {
+    case pocket, qwen
+    var name: String { self == .pocket ? "Pocket TTS (faster)" : "Qwen3-TTS (slower)" }
+}
+
 struct ContentView: View {
     @State private var serverOK: Bool?   // nil until the first check answers
     @State private var speed = 1.0
     @State private var volume = 1.0
+    @State private var model = VoiceModel.pocket.rawValue
+    @State private var switching = ""    // what the server is waiting for while it changes model
+    @State private var modelError = ""
     @State private var previewing: String?   // the voice being fetched
     @AppStorage(BannerReader.enabledKey) private var bannerOn = true
     @AppStorage(BannerReader.radioSoundKey) private var radioSound = true
@@ -60,6 +69,11 @@ struct ContentView: View {
         if bannerStatus.hasPrefix("Needs") { return (bannerStatus, .red) }
         if serverOK == nil { return ("Checking…", .secondary) }
         return (bannerStatus, bannerStatus.hasPrefix("Reading") ? .green : .orange)
+    }
+
+    private var modelNote: (text: String, color: Color)? {
+        if !switching.isEmpty { return (switching, .secondary) }
+        return modelError.isEmpty ? nil : (modelError, .red)
     }
 
     var body: some View {
@@ -108,6 +122,21 @@ struct ContentView: View {
                     }
                 }
                 GridRow {
+                    Text("Model")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Picker("Model", selection: Binding(get: { model }, set: { model = $0; saveSettings(["model": $0]) })) {
+                            ForEach(VoiceModel.allCases, id: \.rawValue) { m in Text(m.name).tag(m.rawValue) }
+                        }
+                        .labelsHidden()
+                        .disabled(serverOK != true)
+                        if let note = modelNote {
+                            Text(note.text).font(.footnote).foregroundStyle(note.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                GridRow {
                     Text("Speed")
                     HStack(spacing: 10) {
                         Slider(value: $speed, in: 0.75...2.0) { editing in
@@ -140,6 +169,7 @@ struct ContentView: View {
             bannerStatus = BannerReader.shared.status
             bannerRecent = BannerReader.shared.history.recent
             if serverOK != true { refresh() }   // still starting: keep checking until it answers
+            else if !switching.isEmpty { loadSettings(sliders: false) }   // until the new model is ready
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
     }
@@ -165,22 +195,31 @@ struct ContentView: View {
         .frame(width: 44, alignment: .trailing)
     }
 
-    func loadSettings() {
-        URLSession.shared.dataTask(with: InfiniteVoices.settingsURL) { data, _, _ in
-            guard let j = data.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) else { return }
-            DispatchQueue.main.async {
-                speed = j["speed"] as? Double ?? 1.0
-                volume = j["volume"] as? Double ?? 1.0
-            }
-        }.resume()
-    }
+    func loadSettings(sliders: Bool = true) { send(URLRequest(url: InfiniteVoices.settingsURL), sliders: sliders) }
 
     /// Saves only the setting that changed, so one slider can never reset the other.
-    func saveSettings(_ change: [String: Double]) {
+    func saveSettings(_ change: [String: Any]) {
         var req = URLRequest(url: InfiniteVoices.settingsURL)
         req.httpMethod = "POST"
         req.httpBody = try? JSONSerialization.data(withJSONObject: change)
-        URLSession.shared.dataTask(with: req).resume()
+        send(req, sliders: false)
+    }
+
+    /// Either way the server answers with all its settings, which the menu then shows.
+    /// sliders: also speed and volume (not while one may be being dragged).
+    private func send(_ req: URLRequest, sliders: Bool) {
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            guard let j = data.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) else { return }
+            DispatchQueue.main.async {
+                if sliders {
+                    speed = j["speed"] as? Double ?? 1.0
+                    volume = j["volume"] as? Double ?? 1.0
+                }
+                model = j["model"] as? String ?? model
+                switching = j["switching"] as? String ?? ""
+                modelError = j["error"] as? String ?? ""
+            }
+        }.resume()
     }
 
     /// Plays a sample call in a voice, straight from the server, with speed and volume.

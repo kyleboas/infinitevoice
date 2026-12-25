@@ -6,7 +6,7 @@ import Vision
 import os
 
 /// Reads the message banner Infinite Flight shows at the top of its window and speaks each
-/// new message with a Qwen voice. Nothing touches the game: it only captures the top strip
+/// new message with an AI voice. Nothing touches the game: it only captures the top strip
 /// of the game's window (Screen Recording permission) and reads the text with Apple's
 /// on-device text recognition. With the game's ATC volume at zero, only our voices are heard.
 final class BannerReader: @unchecked Sendable {
@@ -927,7 +927,7 @@ final class CallsignVoices: @unchecked Sendable {
     }
 }
 
-/// Speaks banner messages one after another, streaming each from the Qwen server. The next call
+/// Speaks banner messages one after another, streaming each from the voice server. The next call
 /// is generated while the current one plays, so it can follow straight on.
 /// The server applies the menu's speed and volume ("apply": true).
 final class BannerSpeaker: @unchecked Sendable {
@@ -1121,7 +1121,9 @@ final class BannerSpeaker: @unchecked Sendable {
         }
     }
 
-    /// Streams a call's audio from the server in 0.2 s chunks.
+    /// Streams a call's audio from the server in 20 ms chunks. Small, because the server may stop
+    /// at a pause while it makes the next phrase: whatever doesn't fill a chunk waits until then,
+    /// and must be no more than the silence at the end of the phrase.
     private func download(_ item: Item, into sink: AsyncStream<Data>.Continuation) async {
         let voice = String(item.voice.split(separator: "@")[0])
         var req = URLRequest(url: InfiniteVoices.speakURL)
@@ -1133,7 +1135,7 @@ final class BannerSpeaker: @unchecked Sendable {
             for try await b in bytes {
                 if Task.isCancelled { return }
                 chunk.append(b)
-                if chunk.count >= 4800 * 4 {
+                if chunk.count >= 480 * 4 {
                     sink.yield(chunk)
                     chunk = Data()
                 }

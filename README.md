@@ -2,7 +2,7 @@
 
 Hear Infinite Flight's radio calls in natural AI voices instead of the built-in Apple voices.
 
-InfiniteVoice reads each call from Infinite Flight's message banner and speaks it with [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), an AI voice model that runs entirely on your Mac:
+InfiniteVoice reads each call from Infinite Flight's message banner and speaks it with [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), a small AI voice model that runs entirely on your Mac (you can switch to [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) in the menu):
 
 - **Every pilot keeps one voice.** Each callsign is given its own voice the first time it's heard and keeps it.
 - **Pilots sound like where they fly from.** A British Airways pilot gets a British accent, Lufthansa a German one, Air India an Indian one, and so on. Registrations work too: N-numbers are American, G- British, C- Canadian.
@@ -18,7 +18,7 @@ It doesn't touch the game. Nothing is installed into or loaded into Infinite Fli
 ## What you need
 
 - **A Mac with Apple silicon** (M1 or later) and macOS 14 or later. The voice model runs on the Mac's graphics chip.
-- **About 3 GB of free memory** while flying (2 GB while idle, more while speaking), and about 2 GB of disk for the model.
+- **About 1 GB of free memory** while flying, and about 230 MB of disk for the model. With the optional Qwen3-TTS model: about 3 GB of memory and 1.6 GB more disk.
 
 ## Install
 
@@ -30,7 +30,7 @@ It doesn't touch the game. Nothing is installed into or loaded into Infinite Fli
 
    It downloads the latest release, checks it against the SHA-256 checksum published with the release, puts the app in Applications and adds the `infinitevoice` command to `~/.local/bin`. Python, the voice server and the voices are all inside the app.
 2. **Allow Screen Recording.** The installer opens InfiniteVoice. A message explains that it runs in the background, and macOS asks for permission to record the screen. Click **Open System Settings** and turn on **InfiniteVoice** under **Privacy & Security → Screen & System Audio Recording**.
-3. **Open Infinite Flight.** The InfiniteVoice icon appears in the menu bar while the game is open. The first time, it downloads the voice model (about 1.6 GB, one fixed version), which takes a few minutes.
+3. **Open Infinite Flight.** The InfiniteVoice icon appears in the menu bar while the game is open. The first time, it downloads the voice model (about 230 MB, one fixed version), which takes a minute or so.
 4. **Turn off the built-in voices.** In Infinite Flight's sound settings, set the ATC voice volume to 0. The banner still shows every call, and InfiniteVoice speaks it.
 
 InfiniteVoice opens by itself when you log in and stays hidden until Infinite Flight opens. You can turn this off under **System Settings → General → Login Items**.
@@ -63,6 +63,9 @@ Click the menu bar icon:
 
 - **InfiniteVoice:** the on/off switch, with a status line below it. Turning it off stops reading the screen.
 - **Your voice:** the voice for your own calls, which is never given to anyone else. The play button lets you hear it. Your callsign is picked up from the calls addressed to you (shown in yellow), so with a new callsign, calls you make before the first one of those may use another voice.
+- **Model:** which AI model makes the voices. A model is downloaded the first time you pick it; the current one keeps speaking until the new one is ready.
+  - **Pocket TTS (faster)** is the default. Calls usually start within a second, even on battery, and it uses the least memory.
+  - **Qwen3-TTS (slower)** is the model used up to version 1.5. It needs a 1.6 GB download and about 3 GB of memory, and long calls can start several seconds late or pause between phrases while the game is busy, especially in Low Power Mode.
 - **Speed and volume** for all voices, from the next call.
 - **Radio sound:** makes calls sound like they come over an aircraft radio.
 - **Waiting calls:** calls read but not yet spoken. Each one disappears as soon as it has been spoken.
@@ -76,15 +79,15 @@ The text of a call is kept only until it has been spoken, then deleted. It is ne
 1. The app notices when Infinite Flight opens or quits. It shows its menu bar icon and starts the voice server while the game is open, and stops the server when it quits.
 2. The app watches the top strip of the Infinite Flight window through ScreenCaptureKit, and reads the banner text with Apple's on-device text recognition (Vision).
 3. A call is spoken once two separate reads agree, about half a second after it appears. Cockpit labels and menus are ignored, because radio calls are sentences split by commas. Re-reads of a call already spoken are skipped.
-4. The call is rewritten in radio phraseology, given a voice by callsign and accent, and sent to the local voice server (`server/server.py`, port 8822). The server streams the speech back as it's generated, usually starting within 2–4 seconds.
+4. The call is rewritten in radio phraseology, given a voice by callsign and accent, and sent to the local voice server (`server/server.py`, port 8822). The server streams the speech back as it's generated, usually starting within a second. If the game leaves the graphics chip too busy to keep up, a long call is spoken phrase by phrase, waiting at its natural pauses, instead of staying silent until all of it is ready.
 
 Everything runs on your Mac. No account is needed, and no internet connection after the voice model has downloaded.
 
-**Performance:** the app uses about 6% of one CPU core while reading the banner. Speech generation uses the graphics chip for a few seconds per call.
+**Performance:** the app uses about 6% of one CPU core while reading the banner. Speech generation uses the graphics chip for one to five seconds per call.
 
 ## Voices
 
-There are 80 voices: 78 English speakers with real accents, plus 2 Qwen voices. The accent groups are American, Canadian, British, Scottish, Welsh, Irish, Australian, New Zealand, South African, German, French, Dutch, Spanish, Italian, Swedish, Japanese, Indian, Arab, Brazilian and Mexican. Each voice also comes slightly lower and slightly higher in pitch, so busy airports have more distinct pilots.
+There are 80 voices: 78 English speakers with real accents, plus 2 made with Qwen3-TTS. The accent groups are American, Canadian, British, Scottish, Welsh, Irish, Australian, New Zealand, South African, German, French, Dutch, Spanish, Italian, Swedish, Japanese, Indian, Arab, Brazilian and Mexican. Each voice also comes slightly lower and slightly higher in pitch, so busy airports have more distinct pilots.
 
 Each voice is copied from a short clip of a real speaker reading the same paragraph. The clips come from the Speech Accent Archive (see License).
 
@@ -95,7 +98,7 @@ Each voice is copied from a short clip of a real speaker reading the same paragr
   - The menu shows a status line, such as "Waiting for Infinite Flight" or "Needs Screen Recording permission".
 - **It stops speaking, or keeps restarting:** check free disk space. When the disk is nearly full, macOS empties apps' caches and quits the apps to do it, which breaks text recognition. InfiniteVoice then falls back to a simpler text reader, but calls can still be missed until you free up space.
 - **Logs:**
-  - `~/Library/Logs/InfiniteVoice/server.log`: the voice server (which voice, how long, how fast; never what was said).
+  - `~/Library/Logs/InfiniteVoice/server.log`: the voice server (which model and voice, how long, how fast; never what was said).
   - The app's status messages: `log stream --predicate 'process == "InfiniteVoice"'` in Terminal.
   - Source builds log to `/tmp/infinitevoice-app.log`, `/tmp/infinitevoice.log` and `/tmp/infinitevoice-watch.log`.
 - **To update:** run `infinitevoice update`, or the install command again. When a new version is out, the menu also shows "InfiniteVoice 1.5 is available" with an **Update** button that does the same. `infinitevoice version` shows what you have. After an update, macOS asks for Screen Recording permission again (the app isn't signed with an Apple certificate, so macOS sees each version as new): turn InfiniteVoice off and on again under **Privacy & Security → Screen & System Audio Recording**. The update log is `~/Library/Logs/InfiniteVoice/update.log`. From source: `git pull`, then `./install-from-source.sh`.
@@ -112,6 +115,7 @@ This removes the app, the command, and its settings and logs. The downloaded mod
 
 - **Code:** MIT (see [LICENSE](LICENSE)).
 - **Voice clips** (`server/voices/`): from the [Speech Accent Archive](https://accent.gmu.edu) (Weinberger, S., George Mason University), licensed [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/). They may only be used non-commercially, with credit to the archive, and shared under the same licence.
-- **Qwen3-TTS model:** by the Qwen team, under its own licence (Apache 2.0). It's downloaded the first time it runs, not included here.
+- **Pocket TTS model:** by [Kyutai](https://huggingface.co/kyutai/pocket-tts), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), in the [MLX version](https://huggingface.co/mlx-community/pocket-tts). It's downloaded the first time it runs, not included here.
+- **Qwen3-TTS model** (optional): by the Qwen team, under its own licence (Apache 2.0). It's downloaded if you pick it.
 
 InfiniteVoice is an independent project and isn't affiliated with or endorsed by Infinite Flight.

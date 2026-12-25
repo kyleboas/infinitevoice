@@ -1,5 +1,5 @@
 // Speech synthesizer audio unit (ausp). Speech units render offline, so blocking
-// the render call while audio streams in from the local Qwen server is fine.
+// the render call while audio streams in from the local voice server is fine.
 
 import AVFoundation
 import os
@@ -15,7 +15,7 @@ private final class Stream: @unchecked Sendable {
     var finished = false
     private var fd: Int32 = -1
 
-    /// Talks HTTP/1.0 to the Qwen server over a Unix socket in the shared app-group
+    /// Talks HTTP/1.0 to the voice server over a Unix socket in the shared app-group
     /// folder. Speech extensions may not use the network, so no TCP here.
     func start(text: String, spec: InfiniteVoiceSpec) {
         let body = (try? JSONSerialization.data(withJSONObject: [
@@ -44,7 +44,7 @@ private final class Stream: @unchecked Sendable {
             }
         }
         guard ok else {
-            log.error("Qwen server not reachable at \(path, privacy: .public): \(String(cString: strerror(errno)), privacy: .public)")
+            log.error("voice server not reachable at \(path, privacy: .public): \(String(cString: strerror(errno)), privacy: .public)")
             close(sock); return finish()
         }
         cond.lock(); fd = sock; let cancelled = finished; cond.unlock()

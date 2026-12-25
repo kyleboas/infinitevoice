@@ -23,7 +23,7 @@ enum InfiniteVoices {
     static let speakURL = URL(string: "http://127.0.0.1:8822/speak")!
 
     // Generated from server/voices/voices.json. Each voice is a copy of a real speaker
-    // (Speech Accent Archive) made by the Qwen server; see README.
+    // (Speech Accent Archive) made by the voice server; see README.
     static let all: [InfiniteVoiceSpec] = [
         InfiniteVoiceSpec(name: "American Man A", speaker: "american_male_0", locale: "en-US", gender: .male),
         InfiniteVoiceSpec(name: "American Man B", speaker: "american_male_1", locale: "en-US", gender: .male),
