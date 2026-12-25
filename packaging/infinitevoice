@@ -30,6 +30,6 @@ case ${1:-help} in
     sleep 2
     /bin/rm -rf "$app" ~/Library/Logs/InfiniteVoice ~/Library/Application\ Support/InfiniteVoice ~/Library/Preferences/com.kyleboas.infinitevoice.plist
     /bin/rm -f ~/.local/bin/infinitevoice
-    echo "InfiniteVoice is removed. The voice model stays in ~/.cache/huggingface (delete models--mlx-community--Qwen3-TTS-12Hz-0.6B-Base-4bit there to free 1.6 GB)." ;;
+    echo "InfiniteVoice is removed. The voice models stay in ~/.cache/huggingface (delete models--mlx-community--pocket-tts and models--mlx-community--Qwen3-TTS-12Hz-0.6B-Base-4bit there to free the space)." ;;
   *) /usr/bin/sed -n '2,8s/^# \{0,1\}//p' "$0" ;;
 esac
