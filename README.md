@@ -68,7 +68,7 @@ Click the menu bar icon:
   - **Qwen3-TTS (slower)** is the model used up to version 1.5. It needs a 1.6 GB download and about 3 GB of memory, and long calls can start several seconds late or pause between phrases while the game is busy, especially in Low Power Mode.
 - **Speed and volume** for all voices, from the next call.
 - **Radio sound:** how much calls sound like they come over an aircraft radio, from the next call.
-  - **Modern** is the default: a narrow, levelled voice, faint hiss, light cockpit noise behind pilots, and a small tick when the mic is released. Now and then an aircraft is far away and comes in scratchy.
+  - **Modern** is the default: matched to real air traffic control recordings. The voice is narrow and level, some aircraft come in clean and others with hiss, and each call ends in a short click. Now and then an aircraft is far away and comes in scratchy.
   - **Noisy** is more like an old radio or a scanner: hiss and a burst of static on every call.
   - **Original (no noise)** only narrows the voice, as in versions up to 1.6.2.
   - **Off** plays the voices as they are.

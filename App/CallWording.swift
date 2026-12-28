@@ -78,6 +78,8 @@ enum CallWording {
     pushback approved
     pushback at your discretion
     pushback and startup approved
+    pushback approved tail to the north east south west
+    tail to the northeast northwest southeast southwest
     expect runway # for departure
     request to cross runway #
     request runway crossing
