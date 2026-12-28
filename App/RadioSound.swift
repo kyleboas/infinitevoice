@@ -32,8 +32,8 @@ enum RadioSound {
         }
     }
 
-    /// How one station comes in. The same voice always gets the same radio. Modern radios are
-    /// nearly silent behind the voice; about one voice in eight is far away and scratchy. The
+    /// How one station comes in. The same voice always gets the same radio. In the modern
+    /// style some are nearly silent behind the voice and some hiss; a few are far away and scratchy. The
     /// noisy style is more like an old radio or a scanner: hiss and static on every call.
     struct Station: Equatable {
         let weak: Bool
@@ -59,19 +59,21 @@ enum RadioSound {
                 click = 0.07
                 tail = Int((0.06 + 0.05 * Double(b)) * RadioSound.rate)
                 tailLevel = 0.075
-                drive = 5
-                makeUp = 0.85
+                drive = 7
+                makeUp = 0.66
                 return
             }
             weak = !controller && h / 8633 % 6 == 0
             // Controllers have a strong ground transmitter and a quiet room.
-            hiss = controller ? 0.0015 : weak ? 0.012 + 0.004 * a : 0.002 + 0.002 * a
-            cockpit = controller ? 0 : 0.004 + 0.004 * b
+            // Other aircraft run from nearly clean to clearly hissy, as in the FAA recording.
+            hiss = controller ? 0.0015 : weak ? 0.0085 + 0.003 * a : 0.0012 * pow(6, a)
+            cockpit = controller ? 0 : 0.001 + 0.003 * b
             click = weak ? 0.06 : 0.012
-            tail = Int((weak ? 0.06 + 0.05 * Double(b) : 0.02) * RadioSound.rate)
-            tailLevel = weak ? 0.07 : 0.015
-            drive = weak ? 5 : 2.5
-            makeUp = weak ? 0.6 : 1
+            // Real calls end in a short, clear click, about 35 ms long and 8 to 10 dB below the voice.
+            tail = Int((weak ? 0.035 + 0.025 * Double(b) : 0.035) * RadioSound.rate)
+            tailLevel = weak ? 0.035 : 0.025
+            drive = 7
+            makeUp = weak ? 0.45 : 0.4
         }
     }
 }
@@ -108,17 +110,20 @@ struct Biquad {
     }
 }
 
-/// The voice through the radio: 300 Hz to 2.7 kHz only, levelled by a fast compressor so quiet
-/// syllables come up, then pushed a little into the transmitter's limit. One per call.
+/// The voice through the radio: 300 Hz to 3.2 kHz only, levelled by a fast compressor so quiet
+/// syllables come up, then pushed into the transmitter's limit. One per call. Tuned by measuring
+/// public domain recordings, mainly the FAA's of US Airways 1549: tone, and how even the voice is.
 struct RadioVoice {
-    // Q pairs that make two filters in a row one steep, flat Butterworth filter.
+    // Q values that make the filters in a row one steep, flat Butterworth filter.
     private var low1 = Biquad(.highPass, 320, q: 0.541), low2 = Biquad(.highPass, 320, q: 1.307)
     private var mid = Biquad(.peak(dB: 5), 1700, q: 0.8)
-    private var high1 = Biquad(.lowPass, 2700, q: 0.541), high2 = Biquad(.lowPass, 2700, q: 1.307)
+    // Four in a row: real radio is clear up to about 3.2 kHz and then stops sharply.
+    private var high1 = Biquad(.lowPass, 3200, q: 0.510), high2 = Biquad(.lowPass, 3200, q: 0.601)
+    private var high3 = Biquad(.lowPass, 3200, q: 0.900), high4 = Biquad(.lowPass, 3200, q: 2.563)
     private var level: Float = 0
     private let volume: Float, drive: Float, makeUp: Float
     private static let attack = Float(1 - exp(-1 / (0.003 * RadioSound.rate)))
-    private static let release = Float(1 - exp(-1 / (0.15 * RadioSound.rate)))
+    private static let release = Float(1 - exp(-1 / (0.03 * RadioSound.rate)))
     private static let threshold: Float = 0.05
 
     /// `volume` is already in the samples; the compressor has to work the same at any volume.
@@ -134,10 +139,10 @@ struct RadioVoice {
             let x = mid(low2(low1(s[i] / volume)))
             let a = abs(x)
             level += (a - level) * (a > level ? Self.attack : Self.release)
-            // 3:1 above the threshold.
-            let gain = level > Self.threshold ? pow(level / Self.threshold, -2 / 3) : 1
+            // 10:1 above the threshold.
+            let gain = level > Self.threshold ? pow(level / Self.threshold, -0.9) : 1
             // The limit's harsh overtones are cut by the receiver, so the filter comes after it.
-            let y = high2(high1(tanh(x * gain * drive))) * makeUp
+            let y = high4(high3(high2(high1(tanh(x * gain * drive))))) * makeUp
             s[i] = max(-1, min(1, y * volume))
         }
     }
@@ -190,7 +195,7 @@ final class RadioNoise: @unchecked Sendable {
     private var fade: Float = 1, fadeTo: Float = 1, untilFade = 0
     private var seed: UInt32 = 0x9E3779B9
     private var low1 = Biquad(.highPass, 350, q: 0.7)
-    private var high1 = Biquad(.lowPass, 2900, q: 0.541), high2 = Biquad(.lowPass, 2900, q: 1.307)
+    private var high1 = Biquad(.lowPass, 3200, q: 0.541), high2 = Biquad(.lowPass, 3200, q: 1.307)
     private var cabinLow = Biquad(.highPass, 280, q: 0.7), cabinHigh = Biquad(.lowPass, 650, q: 0.6)
 
     private func white() -> Float {
@@ -220,7 +225,7 @@ final class RadioNoise: @unchecked Sendable {
             fade += (fadeTo - fade) * 0.0003
 
             // Factors bring the filtered noise back to a loudness (RMS) of 1.
-            let hiss = high2(high1(low1(white()))) * 3.8
+            let hiss = high2(high1(low1(white()))) * 3.6
             let cabin = cabinHigh(cabinLow(white())) * 8.5
             switch phase {
             case .closed:
