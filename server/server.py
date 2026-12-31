@@ -56,6 +56,8 @@ SR = 24000  # both models speak at 24 kHz
 # Every voice is a copy of a real recording (voices/voices.json: reference clip + its
 # transcript), voice and accent. These are short (~10 s) cuts of the recordings: a model listens
 # to the sample first, so a short one is much cheaper.
+# The delivery is copied too: people reading aloud sound like it, and a clip must end where the
+# speaker's pitch drops, or calls end on a rise like a question.
 with open(os.path.join(VOICES_DIR, "voices.json")) as f:
     VOICES = json.load(f)
 SPEAKERS = sorted(VOICES)
@@ -525,12 +527,15 @@ def release_to(sent: int, avail: int, marks: list, sr: int, head: float,
 
 
 class PauseSqueeze:
-    """Shortens pauses as audio streams: any quiet stretch longer than `keep` seconds is cut
-    to `keep`. Radio calls run words together; the voices pause between spelled letters and
-    digits (November ... six ... two), which made callsigns slow. keep=None cuts nothing.
+    """Shortens pauses as audio streams. Radio calls run words together; the voices pause between
+    spelled letters and digits (November ... six ... two), which made callsigns slow. A quiet
+    stretch keeps its first `keep` seconds and SHARE of the rest, up to LONGEST: cutting them all
+    to one length put every word group on the same beat, like a machine. keep=None cuts nothing.
     `marks` collects the middle of each real pause, in samples of the audio returned."""
 
     PAUSE = 12  # frames of quiet that make a real pause (stops inside words are shorter)
+    SHARE = 0.4
+    LONGEST = 28  # frames
 
     def __init__(self, sr: int, keep=0.09, floor: float = 0.012):
         self.n = sr // 100                      # 10 ms frames
@@ -540,6 +545,7 @@ class PauseSqueeze:
         self.floor = floor                      # RMS below this is quiet (about -38 dBFS)
         self.rest = np.zeros(0, np.float32)
         self.quiet = 0
+        self.held: list = []                    # quiet past `keep`, until the pause's length is known
 
     def push(self, a):
         a = np.concatenate([self.rest, a])
@@ -556,8 +562,13 @@ class PauseSqueeze:
                     kept = min(self.keep, self.PAUSE - 1)
                     self.marks.append(self.total + (len(out) - kept // 2) * self.n)
                 if self.quiet > self.keep:
+                    self.held.append(f)
                     continue
             else:
+                if self.held:  # the end of the pause is kept, with the breath before the next word
+                    more = min(round(len(self.held) * self.SHARE), self.LONGEST - self.keep)
+                    out.extend(self.held[len(self.held) - more:])
+                    self.held = []
                 self.quiet = 0
             out.append(f)
         self.total += len(out) * self.n

@@ -169,7 +169,9 @@ final class BannerReader: @unchecked Sendable {
     }
 
     /// The frequency being heard, as the facility the latest calls name ("heathrow ground").
-    private var frequency = ""
+    private var frequency = "" { didSet { Self.atcFacility = frequency } }
+    /// The same, for atcVoice().
+    nonisolated(unsafe) private static var atcFacility = ""
     /// Accent of the airport you're talking to ("british" at EGLL); "" = a country we have no voice for.
     nonisolated(unsafe) static var atcAccent: String?
 
@@ -684,16 +686,33 @@ final class BannerReader: @unchecked Sendable {
         guard let who, let call = callsign(who) else { return atc }
         // Your own callsign always uses your voice, which no one else is given.
         if let mine = myCallsign, CallsignVoices.sameCallsign(call, mine) { return myVoice }
-        return CallsignVoices.shared.voice(for: call, accent: Accents.group(for: who), avoiding: [atc, myVoice], keep: keep)
+        return CallsignVoices.shared.voice(for: call, accent: Accents.group(for: who), avoiding: Set(atcVoices() + [myVoice]), keep: keep)
     }
 
     /// The controller's voice: one with the accent of the airport you're talking to (British at
     /// Heathrow), never the same as yours. American until an airport is named, and in countries
-    /// there are no voices for.
+    /// there are no voices for. Ground, Tower, Approach and Departure are different people where
+    /// the accent has enough voices, and who works which position differs by airport.
     static func atcVoice() -> String {
+        let voices = atcVoices()
+        var words = atcFacility.split(separator: " ").map(String.init)
+        let position = words.popLast() ?? ""
+        let slot = ["ground": 0, "tower": 1, "unicom": 1, "traffic": 1, "approach": 2, "departure": 3, "clearance": 3, "delivery": 3][position] ?? 0
+        // The last word of the airport's name: "london heathrow tower" and "heathrow tower" are the same.
+        let airport = words.last { $0 != "airport" && $0 != "international" } ?? ""
+        let shift = airport.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+        return voices[(slot + shift) % voices.count]
+    }
+
+    /// The voices controllers use here, which pilots are not given: two women and two men of an accent
+    /// with eight voices; one voice of the smaller accents, to leave enough for the pilots.
+    static func atcVoices() -> [String] {
         let accent = atcAccent.flatMap { $0.isEmpty ? nil : $0 } ?? "american"
         let mine = myVoice
-        return InfiniteVoices.all.map(\.speaker).first { $0.hasPrefix(accent + "_") && $0 != mine } ?? InfiniteVoices.all[0].speaker
+        let group = InfiniteVoices.all.map(\.speaker).filter { $0.hasPrefix(accent + "_") && $0 != mine }
+        let women = group.filter { $0.contains("_female_") }, men = group.filter { $0.contains("_male_") }
+        guard women.count >= 3, men.count >= 3 else { return [group.first ?? InfiniteVoices.all[0].speaker] }
+        return [women[0], men[0], women[1], men[1]]
     }
 
     /// The end of a readback is just the callsign: "Delta 2325", "Bee Line 410 Heavy", "N456NY".
@@ -851,7 +870,7 @@ final class CallsignVoices: @unchecked Sendable {
             let free = voices.filter { !taken.contains($0) }
             var v = tentative[key].flatMap { free.contains($0) ? $0 : nil }
                 ?? free.filter { !$0.contains("@") }.randomElement() ?? free.randomElement()
-            // An accent group has 4 voices; when all are in use, pilots of that airline share them.
+            // An accent group has 4 to 8 voices; when all are in use, pilots of that airline share them.
             if v == nil, !group.isEmpty { v = group[Int(call.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }) % group.count] }
             if v == nil, let oldest = map.min(by: { ($0.value["seen"] as? Double ?? 0) < ($1.value["seen"] as? Double ?? 0) }) {
                 v = oldest.value["voice"] as? String
@@ -1111,7 +1130,7 @@ final class BannerSpeaker: @unchecked Sendable {
         for await d in line.audio {
             if Task.isCancelled { break }
             if scheduled == 0, !d.isEmpty, style == .modern || style == .noisy {
-                let controller = line.item.voice == BannerReader.atcVoice()
+                let controller = BannerReader.atcVoices().contains(line.item.voice)
                 let station = RadioSound.Station(voice: line.item.voice, controller: controller, noisy: style == .noisy)
                 noise.open(station, volume: line.volume)
                 flush(Data(count: Int(RadioSound.leadIn * RadioSound.rate) * 4))
