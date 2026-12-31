@@ -578,6 +578,7 @@ final class BannerReader: @unchecked Sendable {
         s = s.replacing(#/\b(\d{1,2}[LRC]?)-(\d{1,2}[LRC]?)\b/#) { String($0.output.1) + ", " + String($0.output.2) }
         s = runways(s)
         s = spellCallsigns(s)
+        s = flightNumbers(s)
         s = s.replacing(#/(\d)\s?ft(?![A-Za-z])/#) { String($0.output.1) }
         s = s.replacing(#/(?i)\b(\d+)\s*(kts|knts|kt|knots)\b/#) { digits($0.output.1) + " knots" }
         s = s.replacing(#/\bVOR\b/#) { _ in "V O R" }
@@ -620,7 +621,33 @@ final class BannerReader: @unchecked Sendable {
         }
     }
 
-    /// Callsigns are always said letter by letter: "B6 HPL" → "Bravo six Hotel Papa Lima",
+    /// American airlines' flight numbers are said in pairs, as US controllers do: "Delta 2846" →
+    /// "Delta twenty-eight forty-six", "JetBlue 104" → "JetBlue one zero four". Other countries'
+    /// airlines, and registrations, are said digit by digit.
+    static func flightNumbers(_ text: String) -> String {
+        text.replacing(americanFlight) { m in
+            guard let name = m.output[1].substring, let n = m.output[2].substring, name.first?.isUppercase == true else { return String(m.output[0].substring!) }
+            return name + " " + inPairs(n)
+        }
+    }
+
+    // Not a number that goes on: "2,000", "121.5".
+    nonisolated(unsafe) private static let americanFlight = try! Regex(
+        #"(?i)\b(\#(Accents.americanAirlines.joined(separator: "|"))) (\d{1,4})\b(?![.,]\d)"#)
+
+    private static func inPairs(_ s: Substring) -> String {
+        let small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+                     "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+        let tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+        func pair(_ n: Int) -> String { n < 20 ? small[n] : tens[n / 10] + (n % 10 > 0 ? "-" + small[n % 10] : "") }
+        guard let n = Int(s), s.first != "0" else { return digits(s) }
+        let first = n / 100, last = n % 100
+        if first == 0 { return pair(n) }
+        if last == 0 { return first % 10 == 0 ? pair(first / 10) + " thousand" : pair(first) + " hundred" }
+        return pair(first) + " " + (last < 10 ? "zero " : "") + pair(last)
+    }
+
+    /// Callsigns with letters in them are said letter by letter: "B6 HPL" → "Bravo six Hotel Papa Lima",
     /// "Emirates 19UP" → "Emirates one niner Uniform Papa". The airline's name stays a word.
     static func spellCallsigns(_ text: String) -> String {
         var parts = text.components(separatedBy: ", ")
@@ -780,6 +807,9 @@ enum Accents {
         ("tam", "brazilian"), ("gol", "brazilian"), ("azul", "brazilian"),
         ("aeromexico", "mexican"), ("volaris", "mexican"), ("aerobus", "mexican"), ("avianca", "mexican"), ("copa", "mexican"),
     ].sorted { $0.0.count > $1.0.count }
+
+    /// "Sun Country", "Delta", …: the airlines whose flight numbers are said in pairs.
+    static let americanAirlines = airlines.filter { $0.1 == "american" }.map(\.0)
 
     private static let prefixes: [String: String] = [
         "N": "american", "C": "canadian", "CF": "canadian", "G": "british", "EI": "irish", "VH": "australian",
