@@ -23,12 +23,16 @@ enum InfiniteVoices {
     static let speakURL = URL(string: "http://127.0.0.1:8822/speak")!
 
     // Generated from server/voices/voices.json. Each voice is a copy of a real speaker
-    // (Speech Accent Archive) made by the voice server; see README.
+    // (see README, License) made by the voice server; see README.
     static let all: [InfiniteVoiceSpec] = [
         InfiniteVoiceSpec(name: "American Man A", speaker: "american_male_0", locale: "en-US", gender: .male),
         InfiniteVoiceSpec(name: "American Man B", speaker: "american_male_1", locale: "en-US", gender: .male),
+        InfiniteVoiceSpec(name: "American Man C", speaker: "american_male_2", locale: "en-US", gender: .male),
+        InfiniteVoiceSpec(name: "American Man D", speaker: "american_male_3", locale: "en-US", gender: .male),
         InfiniteVoiceSpec(name: "American Woman A", speaker: "american_female_0", locale: "en-US", gender: .female),
         InfiniteVoiceSpec(name: "American Woman B", speaker: "american_female_1", locale: "en-US", gender: .female),
+        InfiniteVoiceSpec(name: "American Woman C", speaker: "american_female_2", locale: "en-US", gender: .female),
+        InfiniteVoiceSpec(name: "American Woman D", speaker: "american_female_3", locale: "en-US", gender: .female),
         InfiniteVoiceSpec(name: "Canadian Man A", speaker: "canadian_male_0", locale: "en-US", gender: .male),
         InfiniteVoiceSpec(name: "Canadian Man B", speaker: "canadian_male_1", locale: "en-US", gender: .male),
         InfiniteVoiceSpec(name: "Canadian Woman A", speaker: "canadian_female_0", locale: "en-US", gender: .female),

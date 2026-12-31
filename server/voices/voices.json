@@ -1,51 +1,75 @@
 {
  "american_male_0": {
-  "ref": "american_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "American Man A",
   "locale": "en-US",
   "gender": "male",
   "nat": "American",
-  "birthplace": "brooklyn, new york, usa",
-  "source": "english124.mp3",
+  "source": "kyutai/tts-voices expresso/ex04-ex03_default_002_channel2_239s.wav",
   "ref_short": "short/american_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "You know, you could also, uh, if you go all the way down to Sepulveda, that's like another maybe like mile and a half west of that."
  },
  "american_male_1": {
-  "ref": "american_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "American Man B",
   "locale": "en-US",
   "gender": "male",
   "nat": "American",
-  "birthplace": "new britain, connecticut, usa",
-  "source": "english127.mp3",
+  "source": "kyutai/tts-voices ears/p022/freeform_speech_01_enhanced.wav",
   "ref_short": "short/american_male_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "like just given up on a team so easily other than this Cardinals game. I, I am literally at my wits' end with the Pittsburgh Steelers."
+ },
+ "american_male_2": {
+  "name": "American Man C",
+  "locale": "en-US",
+  "gender": "male",
+  "nat": "American",
+  "source": "kyutai/tts-voices ears/p039/freeform_speech_01_enhanced.wav",
+  "ref_short": "short/american_male_2.wav",
+  "text_short": "It got a whole new suspension versus the older cars, it handled better and it started putting the European sports cars to shame once more."
+ },
+ "american_male_3": {
+  "name": "American Man D",
+  "locale": "en-US",
+  "gender": "male",
+  "nat": "American",
+  "source": "kyutai/tts-voices expresso/ex01-ex02_default_001_channel1_168s.wav",
+  "ref_short": "short/american_male_3.wav",
+  "text_short": "Oh, the smell must have been atrocious. Oy vey. Are you like, um"
  },
  "american_female_0": {
-  "ref": "american_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "American Woman A",
   "locale": "en-US",
   "gender": "female",
   "nat": "American",
-  "birthplace": "detroit, michigan, usa",
-  "source": "english311.mp3",
+  "source": "kyutai/tts-voices ears/p064/freeform_speech_01_enhanced.wav",
   "ref_short": "short/american_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Obnoxious. They all, they're all loaded, rich, spo- spoiled women. It's ridiculous. It's the most absurd thing that you, you'll ever w- you'll never want to watch it."
  },
  "american_female_1": {
-  "ref": "american_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "American Woman B",
   "locale": "en-US",
   "gender": "female",
   "nat": "American",
-  "birthplace": "san leandro, california, usa",
-  "source": "english577.mp3",
+  "source": "kyutai/tts-voices ears/p069/freeform_speech_01_enhanced.wav",
   "ref_short": "short/american_female_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "So I have to get up an hour before I would start my shift."
+ },
+ "american_female_2": {
+  "name": "American Woman C",
+  "locale": "en-US",
+  "gender": "female",
+  "nat": "American",
+  "source": "kyutai/tts-voices ears/p032/freeform_speech_01_enhanced.wav",
+  "ref_short": "short/american_female_2.wav",
+  "text_short": "You have a roof over your head and you are fortunate. Um, you know, if you look at others, you should be happy that, with what you're given. I don't ever take that for granted."
+ },
+ "american_female_3": {
+  "name": "American Woman D",
+  "locale": "en-US",
+  "gender": "female",
+  "nat": "American",
+  "source": "kyutai/tts-voices ears/p015/freeform_speech_01_enhanced.wav",
+  "ref_short": "short/american_female_3.wav",
+  "text_short": "There are so many adventures. Um, I kinda lived a second childhood as my own child grew up."
  },
  "canadian_male_0": {
   "ref": "canadian_male_0.wav",

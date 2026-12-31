@@ -6,7 +6,7 @@ InfiniteVoice reads each call from Infinite Flight's message banner and speaks i
 
 - **Every pilot keeps one voice.** Each callsign is given its own voice the first time it's heard and keeps it.
 - **Pilots sound like where they fly from.** A British Airways pilot gets a British accent, Lufthansa a German one, Air India an Indian one, and so on. Registrations work too: N-numbers are American, G- British, C- Canadian.
-- **Controllers sound like the country you're in.** Heathrow is British, Frankfurt German, Tokyo Japanese. Countries without a matching voice get an American one.
+- **Controllers sound like the country you're in.** Heathrow is British, Frankfurt German, Tokyo Japanese. Countries without a matching voice get an American one. With American controllers, Ground, Tower, Approach and Departure are different people.
 - **You have your own voice.**
 - **Calls are read the way they're said on the radio.** "N123AB, descend and maintain 4,000ft, taxi via KF, B" becomes "November one two three Alfa Bravo, descend and maintain four thousand, taxi via Kilo Foxtrot, Bravo".
 - **Calls to you (shown in yellow) jump the queue.**
@@ -91,9 +91,9 @@ Everything runs on your Mac. No account is needed, and no internet connection af
 
 ## Voices
 
-There are 80 voices: 78 English speakers with real accents, plus 2 made with Qwen3-TTS. The accent groups are American, Canadian, British, Scottish, Welsh, Irish, Australian, New Zealand, South African, German, French, Dutch, Spanish, Italian, Swedish, Japanese, Indian, Arab, Brazilian and Mexican. Each voice also comes slightly lower and slightly higher in pitch, so busy airports have more distinct pilots.
+There are 84 voices: 82 English speakers with real accents, plus 2 made with Qwen3-TTS. The accent groups are American, Canadian, British, Scottish, Welsh, Irish, Australian, New Zealand, South African, German, French, Dutch, Spanish, Italian, Swedish, Japanese, Indian, Arab, Brazilian and Mexican. Each voice also comes slightly lower and slightly higher in pitch, so busy airports have more distinct pilots.
 
-Each voice is copied from a short clip of a real speaker reading the same paragraph. The clips come from the Speech Accent Archive (see License).
+Each voice is copied from a short clip of a real speaker. The eight American voices come from people talking freely, so they sound less like someone reading aloud; the others come from people reading the same paragraph. See License for the sources.
 
 ## Troubleshooting
 
@@ -119,7 +119,8 @@ This removes the app, the command, and its settings and logs. The downloaded mod
 ## License
 
 - **Code:** MIT (see [LICENSE](LICENSE)).
-- **Voice clips** (`server/voices/`): from the [Speech Accent Archive](https://accent.gmu.edu) (Weinberger, S., George Mason University), licensed [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/). They may only be used non-commercially, with credit to the archive, and shared under the same licence.
+- **American voice clips** (`server/voices/short/american_*.wav`): from the [EARS](https://sp-uhh.github.io/ears_dataset/) dataset (Richter et al., 2024) and the [Expresso](https://speechbot.github.io/expresso/) dataset (Nguyen et al., 2023), by way of [Kyutai's voice collection](https://huggingface.co/kyutai/tts-voices), both licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): non-commercial use only, with credit. They were shortened, resampled to 24 kHz and levelled; `voices.json` names the source of each.
+- **Other voice clips** (`server/voices/`): from the [Speech Accent Archive](https://accent.gmu.edu) (Weinberger, S., George Mason University), licensed [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/). They may only be used non-commercially, with credit to the archive, and shared under the same licence.
 - **Pocket TTS model:** by [Kyutai](https://huggingface.co/kyutai/pocket-tts), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), in the [MLX version](https://huggingface.co/mlx-community/pocket-tts). It's downloaded the first time it runs, not included here.
 - **Qwen3-TTS model** (optional): by the Qwen team, under its own licence (Apache 2.0). It's downloaded if you pick it.
 
