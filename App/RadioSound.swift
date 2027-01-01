@@ -32,13 +32,32 @@ enum RadioSound {
         }
     }
 
+    /// The aircraft a pilot is sitting in, heard behind every word they say.
+    struct Cockpit: Equatable {
+        var propeller = false   // a droning propeller, or a jet's rushing air
+        var ground = false      // engines idling: quieter, and a slower propeller
+    }
+
+    /// What the microphone picks up behind the voice, for the whole of one call. Most calls have nothing.
+    enum Background: CaseIterable {
+        case none
+        case wind      // pilots: gusts over the headset microphone
+        case room      // controllers: others talking in the tower
+
+        static func random(controller: Bool) -> Background {
+            let r = Double.random(in: 0..<1)
+            if controller { return r < 0.35 ? .room : .none }
+            return r < 0.18 ? .wind : .none
+        }
+    }
+
     /// How one station comes in. The same voice always gets the same radio. In the modern
     /// style some are nearly silent behind the voice and some hiss; a few are far away and scratchy. The
     /// noisy style is more like an old radio or a scanner: hiss and static on every call.
     struct Station: Equatable {
         let weak: Bool
         let hiss: Float        // receiver noise under the voice
-        let cockpit: Float     // engine and air noise picked up by the headset mic
+        let cockpit: Float     // how loud the cockpit is, around 1; 0 for controllers
         let click: Float       // extra noise as the squelch opens
         let tail: Int          // samples of noise after the mic is released, until the squelch closes
         let tailLevel: Float
@@ -55,7 +74,7 @@ enum RadioSound {
             if noisy {
                 weak = false
                 hiss = controller ? 0.006 : 0.006 + 0.009 * a
-                cockpit = controller ? 0 : 0.005 + 0.006 * b
+                cockpit = controller ? 0 : 1 + 0.4 * b
                 click = 0.07
                 tail = Int((0.06 + 0.05 * Double(b)) * RadioSound.rate)
                 tailLevel = 0.075
@@ -67,7 +86,7 @@ enum RadioSound {
             // Controllers have a strong ground transmitter and a quiet room.
             // Other aircraft run from nearly clean to clearly hissy, as in the FAA recording.
             hiss = controller ? 0.0015 : weak ? 0.0085 + 0.003 * a : 0.0012 * pow(6, a)
-            cockpit = controller ? 0 : 0.001 + 0.003 * b
+            cockpit = controller ? 0 : 0.8 + 0.4 * b
             click = weak ? 0.06 : 0.012
             // Real calls end in a short, clear click, about 35 ms long and 8 to 10 dB below the voice.
             tail = Int((weak ? 0.035 + 0.025 * Double(b) : 0.035) * RadioSound.rate)
@@ -161,15 +180,15 @@ struct RadioFilter {
 }
 
 /// The noise on the frequency while someone transmits: a click as the squelch opens, hiss and
-/// cockpit noise under the voice, and a tick or burst of static between the end of the
+/// cockpit noise under the voice, sometimes wind or other people (Background), and a tick or burst of static between the end of the
 /// transmission and the squelch closing. Silent otherwise. It has its own audio node, so it
 /// carries on evenly if the voice has to wait for the server.
 final class RadioNoise: @unchecked Sendable {
-    private struct Order { var station: RadioSound.Station?; var volume: Float = 1; var number = 0 }
+    private struct Order { var station: RadioSound.Station?; var behind = RadioSound.Background.none; var cockpit = RadioSound.Cockpit(); var volume: Float = 1; var number = 0 }
     private let order = OSAllocatedUnfairLock(initialState: Order())
 
-    func open(_ station: RadioSound.Station, volume: Float) {
-        order.withLock { $0.station = station; $0.volume = volume; $0.number += 1 }
+    func open(_ station: RadioSound.Station, behind: RadioSound.Background, cockpit: RadioSound.Cockpit, volume: Float) {
+        order.withLock { $0.station = station; $0.behind = behind; $0.cockpit = cockpit; $0.volume = volume; $0.number += 1 }
     }
 
     func close() {
@@ -196,7 +215,77 @@ final class RadioNoise: @unchecked Sendable {
     private var seed: UInt32 = 0x9E3779B9
     private var low1 = Biquad(.highPass, 350, q: 0.7)
     private var high1 = Biquad(.lowPass, 3200, q: 0.541), high2 = Biquad(.lowPass, 3200, q: 1.307)
-    private var cabinLow = Biquad(.highPass, 280, q: 0.7), cabinHigh = Biquad(.lowPass, 650, q: 0.6)
+    private var cockpit = RadioSound.Cockpit()
+    private var airLow = Biquad(.highPass, 320, q: 0.7), airHigh = Biquad(.lowPass, 900, q: 0.5)
+    private var hum: Float = 0, blade: Float = 0
+    private var propLow = Biquad(.highPass, 300, q: 0.7), propHigh = Biquad(.lowPass, 1100, q: 0.6)
+
+    private var behind = RadioSound.Background.none
+    private var windLow = Biquad(.highPass, 300, q: 0.7), windHigh = Biquad(.lowPass, 600, q: 0.8)
+    private var gust: Float = 0, gustTo: Float = 0, untilGust = 0
+    private let room = RadioNoise.loadRoom()
+    private var roomAt = 0
+    private var roomLow = Biquad(.highPass, 320, q: 0.7), roomHigh = Biquad(.lowPass, 2600, q: 0.7)
+
+    /// Two quiet conversations in one room, made with Pocket TTS: no callsigns or clearances,
+    /// so nothing in it can be taken for a call.
+    private static func loadRoom() -> [Float] {
+        guard let url = Bundle.main.url(forResource: "tower-room", withExtension: "m4a"),
+              let file = try? AVAudioFile(forReading: url),
+              let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buf)) != nil, let d = buf.floatChannelData else {
+            NSLog("InfiniteVoice banner: no tower room sound")
+            return []
+        }
+        return Array(UnsafeBufferPointer(start: d[0], count: Int(buf.frameLength)))
+    }
+
+    /// The next sample of the cockpit around the pilot.
+    private func cabin() -> Float {
+        guard station.cockpit > 0 else { return 0 }
+        let rate = Float(RadioSound.rate)
+        let air = airHigh(airLow(white())) * 6
+        if cockpit.propeller {
+            // Two blades at about 2400 rpm pass 80 times a second, 1000 rpm on the ground.
+            // Each pass is a sharp thump; the radio lets its overtones through as a drone.
+            let speed: Float = (cockpit.ground ? 34 : 80) * (0.95 + 0.1 * station.cockpit) * (1 + 0.02 * (fade - 1))
+            blade += speed / rate
+            if blade >= 1 { blade -= 1 }
+            let pass = exp(-blade * (cockpit.ground ? 20 : 9))
+            let drone = propHigh(propLow(pass * (1 + 0.5 * white()))) * 3.2
+            return (drone + air * 0.35) * (cockpit.ground ? 0.03 : 0.045) * station.cockpit
+        }
+        // A jet: air rushing past the windows, over the faint 400 Hz hum of aircraft electrics.
+        hum += 400 / rate
+        if hum >= 1 { hum -= 1 }
+        let tone = sin(2 * .pi * hum) + 0.5 * sin(4 * .pi * hum)
+        return (air * (0.85 + 0.15 * fade) * (cockpit.ground ? 0.008 : 0.0115) + tone * 0.0018) * station.cockpit
+    }
+
+    /// A random number from 0 to 1.
+    private func chance() -> Float { abs(white()) }
+
+    /// The next sample of what is behind the voice.
+    private func background() -> Float {
+        switch behind {
+        case .none:
+            return 0
+        case .wind:
+            // Gusts come and go a few times a second; squared, so most are light and some are strong.
+            if untilGust == 0 {
+                untilGust = Int((0.08 + 0.3 * chance()) * Float(RadioSound.rate))
+                let g = chance()
+                gustTo = 0.25 + 1.5 * g * g
+            }
+            untilGust -= 1
+            gust += (gustTo - gust) * 0.0006
+            return windHigh(windLow(white())) * 8.5 * gust * 0.018
+        case .room:
+            guard !room.isEmpty else { return 0 }
+            roomAt = (roomAt + 1) % room.count
+            return roomHigh(roomLow(room[roomAt])) * 0.12
+        }
+    }
 
     private func white() -> Float {
         seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5
@@ -210,6 +299,8 @@ final class RadioNoise: @unchecked Sendable {
             seen = o.number
             if let s = o.station {
                 station = s; volume = o.volume; click = 1; phase = .open
+                behind = o.behind; cockpit = o.cockpit
+                if !room.isEmpty { roomAt = Int(chance() * Float(room.count - 1)) }   // a different moment each call
             } else if case .open = phase {
                 phase = .tail(station.tail)
             }
@@ -226,12 +317,11 @@ final class RadioNoise: @unchecked Sendable {
 
             // Factors bring the filtered noise back to a loudness (RMS) of 1.
             let hiss = high2(high1(low1(white()))) * 3.6
-            let cabin = cabinHigh(cabinLow(white())) * 8.5
             switch phase {
             case .closed:
                 p[i] = 0
             case .open:
-                p[i] = (hiss * (station.hiss * fade + station.click * click) + cabin * station.cockpit) * volume
+                p[i] = (hiss * (station.hiss * fade + station.click * click) + cabin() + background()) * volume
                 click *= 0.9965   // gone in about 40 ms
             case .tail(let left):
                 // Static rises within 3 ms, and stops dead (1 ms) when the squelch closes.

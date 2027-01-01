@@ -68,8 +68,8 @@ Click the menu bar icon:
   - **Qwen3-TTS (slower)** is the model used up to version 1.5. It needs a 1.6 GB download and about 3 GB of memory, and long calls can start several seconds late or pause between phrases while the game is busy, especially in Low Power Mode.
 - **Speed and volume** for all voices, from the next call.
 - **Radio sound:** how much calls sound like they come over an aircraft radio, from the next call.
-  - **Modern** is the default: matched to real air traffic control recordings. The voice is narrow and level, some aircraft come in clean and others with hiss, and each call ends in a short click. Now and then an aircraft is far away and comes in scratchy.
-  - **Noisy** is more like an old radio or a scanner: hiss and a burst of static on every call.
+  - **Modern** is the default: matched to real air traffic control recordings. The voice is narrow and level, some aircraft come in clean and others with hiss, and each call ends in a short click. Now and then an aircraft is far away and comes in scratchy. Pilots sound like they are in a plane: rushing air in an airliner, a droning propeller behind a registration such as N123AB, and quieter on the ground. Some also have wind behind them, and some controllers have other people talking in the tower.
+  - **Noisy** is more like an old radio or a scanner: hiss and a burst of static on every call, with the same sounds behind some voices.
   - **Original (no noise)** only narrows the voice, as in versions up to 1.6.2.
   - **Off** plays the voices as they are.
 - **Waiting calls:** calls read but not yet spoken. Each one disappears as soon as it has been spoken.
@@ -122,6 +122,7 @@ This removes the app, the command, and its settings and logs. The downloaded mod
 - **American voice clips** (`server/voices/short/american_*.wav`): from the [EARS](https://sp-uhh.github.io/ears_dataset/) dataset (Richter et al., 2024) and the [Expresso](https://speechbot.github.io/expresso/) dataset (Nguyen et al., 2023), by way of [Kyutai's voice collection](https://huggingface.co/kyutai/tts-voices), both licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): non-commercial use only, with credit. They were shortened, resampled to 24 kHz and levelled; `voices.json` names the source of each.
 - **Most other voice clips** (those whose `source` in `voices.json` names them): from the [Edinburgh International Accents of English Corpus](https://huggingface.co/datasets/edinburghcstr/edacc) (EdAcc, Sanabria et al., 2023, University of Edinburgh) and the [AppTek Call-Center Dialogues](https://huggingface.co/datasets/apptek-com/apptek_callcenter_dialogues) (AppTek), both licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were shortened, resampled to 24 kHz and levelled, and the changed clips are shared under the same licence.
 - **The remaining voice clips** (`server/voices/`): from the [Speech Accent Archive](https://accent.gmu.edu) (Weinberger, S., George Mason University), licensed [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/). They may only be used non-commercially, with credit to the archive, and shared under the same licence.
+- **Tower background talk** (`App/tower-room.m4a`): made with Pocket TTS from the American, Canadian, British, Irish and Australian voice clips above, under the same terms as those clips.
 - **Pocket TTS model:** by [Kyutai](https://huggingface.co/kyutai/pocket-tts), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), in the [MLX version](https://huggingface.co/mlx-community/pocket-tts). It's downloaded the first time it runs, not included here.
 - **Qwen3-TTS model** (optional): by the Qwen team, under its own licence (Apache 2.0). It's downloaded if you pick it.
 
