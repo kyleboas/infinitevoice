@@ -900,7 +900,7 @@ final class CallsignVoices: @unchecked Sendable {
             let free = voices.filter { !taken.contains($0) }
             var v = tentative[key].flatMap { free.contains($0) ? $0 : nil }
                 ?? free.filter { !$0.contains("@") }.randomElement() ?? free.randomElement()
-            // An accent group has 4 to 8 voices; when all are in use, pilots of that airline share them.
+            // An accent group has 3 to 8 voices; when all are in use, pilots of that airline share them.
             if v == nil, !group.isEmpty { v = group[Int(call.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }) % group.count] }
             if v == nil, let oldest = map.min(by: { ($0.value["seen"] as? Double ?? 0) < ($1.value["seen"] as? Double ?? 0) }) {
                 v = oldest.value["voice"] as? String
