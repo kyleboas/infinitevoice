@@ -165,7 +165,8 @@ final class BannerReader: @unchecked Sendable {
         CallWording.learn(current)
         let spoken = Self.phraseology(current)
         let id = history.add(current)
-        speaker.enqueue(spoken, voice: Self.voice(for: current), frequency: frequency, first: priority) { [history] in history.spoken(id) }
+        speaker.enqueue(spoken, voice: Self.voice(for: current), frequency: frequency, first: priority,
+                        cockpit: Self.cockpit(for: current)) { [history] in history.spoken(id) }
     }
 
     /// The frequency being heard, as the facility the latest calls name ("heathrow ground").
@@ -704,16 +705,30 @@ final class BannerReader: @unchecked Sendable {
     /// The controller has the accent of the country you're in (atcVoice). Each pilot callsign is
     /// given its own voice the first time it is heard and keeps it from then on (saved across restarts).
     static func voice(for text: String, keep: Bool = true) -> String {
-        let atc = atcVoice()
-        let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let head = parts.first?.lowercased() else { return atc }
-        let pilotSpeaking = facilityWords.contains { head.hasSuffix($0) || head.contains(" \($0)") }
-        // A pilot calling ("Kennedy Ground, Delta 2325, …") or reading back ("…, Delta 2325").
-        let who = pilotSpeaking && parts.count > 1 ? parts[1] : parts.count > 1 && isSignOff(parts.last!) ? parts.last! : nil
-        guard let who, let call = callsign(who) else { return atc }
+        guard let who = pilotSpeaking(in: text), let call = callsign(who) else { return atcVoice() }
         // Your own callsign always uses your voice, which no one else is given.
         if let mine = myCallsign, CallsignVoices.sameCallsign(call, mine) { return myVoice }
         return CallsignVoices.shared.voice(for: call, accent: Accents.group(for: who), avoiding: Set(atcVoices() + [myVoice]), keep: keep)
+    }
+
+    /// The part of a call that names the pilot saying it; nil when the controller is speaking.
+    private static func pilotSpeaking(in text: String) -> String? {
+        let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count > 1, let head = parts.first?.lowercased() else { return nil }
+        // A pilot calling ("Kennedy Ground, Delta 2325, …") or reading back ("…, Delta 2325").
+        if facilityWords.contains(where: { head.hasSuffix($0) || head.contains(" \($0)") }) { return parts[1] }
+        return isSignOff(parts.last!) ? parts.last! : nil
+    }
+
+    /// What the pilot is sitting in, as far as the call tells: a registration (N123AB, C-GABC) is
+    /// taken for a propeller plane and a flight number for a jet. Taxiing and parked are quieter.
+    static func cockpit(for text: String) -> RadioSound.Cockpit {
+        guard let who = pilotSpeaking(in: text) else { return .init() }
+        let first = who.split(separator: " ").first.map(String.init) ?? ""
+        let registration = first.range(of: #"^([A-Z]{1,2}-[A-Z0-9]{3,5}|N\d[A-Z0-9]{1,4}|[A-Z]{5})$"#, options: .regularExpression) != nil
+        let ground = text.range(of: #"(?i)\b(ground|taxi|taxiing|pushback|push back|gate|parking|hold(ing)? short|line up|lining up|clear of|ready for departure|ready to copy|clearance|delivery)\b"#,
+                                options: .regularExpression) != nil
+        return .init(propeller: registration, ground: ground)
     }
 
     /// The controller's voice: one with the accent of the airport you're talking to (British at
@@ -934,6 +949,7 @@ final class BannerSpeaker: @unchecked Sendable {
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
     private struct Item {
         let text: String; let voice: String; let frequency: String; let first: Bool
+        var cockpit = RadioSound.Cockpit()
         let spoken: @Sendable () -> Void
         let at = Date()
         var ready: Line?   // already being generated, from the first read of the banner
@@ -984,9 +1000,10 @@ final class BannerSpeaker: @unchecked Sendable {
 
     /// `first`: a call to you. It goes ahead of everything waiting, and cuts off whatever other
     /// call is playing, so it is heard straight away.
-    func enqueue(_ text: String, voice: String, frequency: String = "", first: Bool = false, spoken: @escaping @Sendable () -> Void = {}) {
+    func enqueue(_ text: String, voice: String, frequency: String = "", first: Bool = false,
+                 cockpit: RadioSound.Cockpit = .init(), spoken: @escaping @Sendable () -> Void = {}) {
         lock.lock()
-        var item = Item(text: text, voice: voice, frequency: frequency, first: first, spoken: spoken)
+        var item = Item(text: text, voice: voice, frequency: frequency, first: first, cockpit: cockpit, spoken: spoken)
         if let p = prepared {
             if p.item.text == text, p.item.voice == voice { item.ready = p } else { p.cancel() }
             prepared = nil
@@ -1162,7 +1179,7 @@ final class BannerSpeaker: @unchecked Sendable {
             if scheduled == 0, !d.isEmpty, style == .modern || style == .noisy {
                 let controller = BannerReader.atcVoices().contains(line.item.voice)
                 let station = RadioSound.Station(voice: line.item.voice, controller: controller, noisy: style == .noisy)
-                noise.open(station, volume: line.volume)
+                noise.open(station, behind: .random(controller: controller), cockpit: line.item.cockpit, volume: line.volume)
                 flush(Data(count: Int(RadioSound.leadIn * RadioSound.rate) * 4))
                 radio = RadioVoice(station, volume: line.volume)
             }
