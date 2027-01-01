@@ -359,6 +359,28 @@ def spoken_form(text: str) -> str:
     return text
 
 
+_NUMBERS = set("""zero one two three four five six seven eight nine niner ten eleven twelve thirteen fourteen
+fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety
+hundred thousand point number""".split())
+
+
+def run_on(text: str, breath: int = 90) -> str:
+    """A radio call without its commas, so it is said in one go as on a real frequency and not
+    read out phrase by phrase. A pause stays between two numbers, which would be heard as one
+    ("heading two one zero, two thousand"), and about every `breath` characters."""
+    words, out, since = text.split(), [], 0
+    for i, w in enumerate(words):
+        since += len(w) + 1
+        if w[-1] in ",.;" and i + 1 < len(words):
+            both = all(x.lower().strip(",.;").split("-")[0] in _NUMBERS for x in (w, words[i + 1]))
+            if both or since >= breath:
+                since = 0
+            else:
+                w = w[:-1]
+        out.append(w)
+    return " ".join(w for w in out if w)
+
+
 # Words a piece must not end on: the model hears an unfinished phrase and rambles on.
 _DANGLING = set("""a an the and or but nor so yet of to in on at by for with from into onto over under
 about as than that which who whom whose this these those my your his her its our their is are was
@@ -685,6 +707,8 @@ class Handler(BaseHTTPRequestHandler):
         speed, volume = settings["speed"], settings["volume"]
         # A radio call is one breath: split into pieces, each piece got its own sentence ending
         # and the call sounded like several statements. Long text is still split.
+        if radio:
+            text = run_on(text)
         parts = [text] if radio and len(text) <= 200 else sentences(text)
         whole = " ".join(parts)
         total_chars = len(whole)
@@ -837,7 +861,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": "bad json"})
         text = spoken_form(str(req.get("text", "")))
         voice = str(req.get("voice") or "ryan").lower()
-        voice = {"serena": "american_female_0", "vivian": "american_female_1"}.get(voice, voice)  # retired voices
+        voice = {"serena": "american_female_0", "vivian": "american_female_1",
+                 "french_female_1": "french_female_0", "italian_male_1": "italian_male_0"}.get(voice, voice)  # retired voices
         if voice not in SPEAKERS:
             voice = "ryan"
 

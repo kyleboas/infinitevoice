@@ -72,280 +72,211 @@
   "text_short": "There are so many adventures. Um, I kinda lived a second childhood as my own child grew up."
  },
  "canadian_male_0": {
-  "ref": "canadian_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Canadian Man A",
   "locale": "en-US",
   "gender": "male",
   "nat": "Canadian",
-  "birthplace": "yorkton, saskatchewan, canada",
-  "source": "english322.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_ca_male_3",
   "ref_short": "short/canadian_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Oh, you you definitely don't have to get a whole new machine. iPads and iPhones, there there's software updates that come out regularly."
  },
  "canadian_male_1": {
-  "ref": "canadian_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Canadian Man B",
   "locale": "en-US",
   "gender": "male",
   "nat": "Canadian",
-  "birthplace": "sarnia, ontario, canada",
-  "source": "english318.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_ca_male_2",
   "ref_short": "short/canadian_male_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas,"
+  "text_short": "We're still f relatively new to the Vancouver rental market, um, but our upper range we're hoping for is no more than twenty five hundred."
  },
  "canadian_female_0": {
-  "ref": "canadian_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Canadian Woman A",
   "locale": "en-US",
   "gender": "female",
   "nat": "Canadian",
-  "birthplace": "calgary, alberta, canada",
-  "source": "english471.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_ca_female_2",
   "ref_short": "short/canadian_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Yeah, for sure. Um so a suite is definitely cheaper than adjoining room because essentially with an adjoining room you're paying for"
  },
  "canadian_female_1": {
-  "ref": "canadian_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Canadian Woman B",
   "locale": "en-US",
   "gender": "female",
   "nat": "Canadian",
-  "birthplace": "toronto, ontario, canada",
-  "source": "english574.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_ca_female_3",
   "ref_short": "short/canadian_female_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother, Bob."
+  "text_short": "Uh no, well you can walk in, but it's kind of busy this year, so maybe you can call ahead."
  },
  "british_male_0": {
-  "ref": "british_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "British Man A",
   "locale": "en-GB",
   "gender": "male",
   "nat": "British",
-  "birthplace": "littlehampton, uk",
-  "source": "english38.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_male_1",
   "ref_short": "short/british_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Um, preferably slightly before. So you are kind of ready and waiting for the consultation."
  },
  "british_male_1": {
-  "ref": "british_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "British Man B",
   "locale": "en-GB",
   "gender": "male",
   "nat": "British",
-  "birthplace": "leighton buzzard, uk",
-  "source": "english470.mp3",
+  "source": "edinburghcstr/edacc EDACC-C41-B",
   "ref_short": "short/british_male_1.wav",
-  "text_short": "Please call Stella, ask her to bring these things from her room to the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "I I don't love reading books. The only books I read are only books concerning technology."
  },
  "british_female_0": {
-  "ref": "british_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "British Woman A",
   "locale": "en-GB",
   "gender": "female",
   "nat": "British",
-  "birthplace": "london, uk",
-  "source": "english306.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_female_2",
   "ref_short": "short/british_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store, six spoons of fresh snow peas, five th five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "uh you will need probably three people on site to do that for you. Um"
  },
  "british_female_1": {
-  "ref": "british_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "British Woman B",
   "locale": "en-GB",
   "gender": "female",
   "nat": "British",
-  "birthplace": "london, uk",
-  "source": "english487.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_female_8",
   "ref_short": "short/british_female_1.wav",
-  "text_short": "Please call Stella ask her to bring these things with her from the store, six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Lovely. Oh also I have a question please. Uh last week I came to your bank um with a fifty pound note and they said it expired."
  },
  "scottish_male_0": {
-  "ref": "scottish_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Scottish Man A",
   "locale": "en-GB",
   "gender": "male",
   "nat": "Scottish",
-  "birthplace": "glasgow, scotland, uk",
-  "source": "english24.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_sct_male_3",
   "ref_short": "short/scottish_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Hi Emily, I'm calling because of my internet connection has been really intermittent lately. It keeps talking randomly. Sometimes"
  },
  "scottish_male_1": {
-  "ref": "scottish_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Scottish Man B",
   "locale": "en-GB",
   "gender": "male",
   "nat": "Scottish",
-  "birthplace": "dundee, scotland, uk",
-  "source": "english225.mp3",
+  "source": "edinburghcstr/edacc EDACC-C08-B",
   "ref_short": "short/scottish_male_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "What did I even do as a kid? I don't remember. Never watched TV, didn't read books. I literally think I just stayed outside."
  },
  "scottish_female_0": {
-  "ref": "scottish_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Scottish Woman A",
   "locale": "en-GB",
   "gender": "female",
   "nat": "Scottish",
-  "birthplace": "irvine, scotland, uk",
-  "source": "english488.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_sct_female_6",
   "ref_short": "short/scottish_female_0.wav",
-  "text_short": "Please call Stella, ask her to bring these things with her from the store six spoons of fresh snow peas,"
+  "text_short": "We are usually there setting up half an hour beforehand before your guests arrive, but then the food obviously d"
  },
  "scottish_female_1": {
-  "ref": "scottish_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Scottish Woman B",
   "locale": "en-GB",
   "gender": "female",
   "nat": "Scottish",
-  "birthplace": "glasgow, scotland, uk",
-  "source": "english440.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_sct_female_1",
   "ref_short": "short/scottish_female_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese and maybe a snack for her brother Bob."
+  "text_short": "Ah that's fine. Well once we get connected to the gas on your standard meter, I can actually have the engineer"
  },
  "irish_male_0": {
-  "ref": "irish_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Irish Man A",
   "locale": "en-IE",
   "gender": "male",
   "nat": "Irish",
-  "birthplace": "kilkenny, ireland",
-  "source": "english258.mp3",
+  "source": "edinburghcstr/edacc EDACC-C50-A",
   "ref_short": "short/irish_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "Oh my and this guy was making minimum wage and he had like three kids to provide and stuff like that."
  },
  "irish_male_1": {
-  "ref": "irish_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Irish Man B",
   "locale": "en-IE",
   "gender": "male",
   "nat": "Irish",
-  "birthplace": "dublin, ireland",
-  "source": "english548.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_ie_male_6",
   "ref_short": "short/irish_male_1.wav",
-  "text_short": "Please call Stella, ask her to bring those things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "Um and also perhaps you could let me know your pricing and availability of other suites in case some of those who are already booked or some of those who are still to book might want to avail of that."
  },
  "irish_female_0": {
-  "ref": "irish_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Irish Woman A",
   "locale": "en-IE",
   "gender": "female",
   "nat": "Irish",
-  "birthplace": "dublin, ireland",
-  "source": "english432.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_ie_female_3",
   "ref_short": "short/irish_female_0.wav",
-  "text_short": "Please call Stella, ask her to bring these things with her from the store six spoons of fresh snow peas, fift thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "There will, you know, the schema be reviewed uh after that date. So there could be some change in details. Probably as a whole the schema remain the same."
  },
  "irish_female_1": {
-  "ref": "irish_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Irish Woman B",
   "locale": "en-IE",
   "gender": "female",
   "nat": "Irish",
-  "birthplace": "clare, ireland",
-  "source": "english304.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_ie_female_2",
   "ref_short": "short/irish_female_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "I'm just inquiring because you know, like uh I'm a bit nervous as a first time investor, like if there was a market crash or something and I won't"
  },
  "welsh_male_0": {
-  "ref": "welsh_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Welsh Man A",
   "locale": "en-GB",
   "gender": "male",
   "nat": "Welsh",
-  "birthplace": "milford haven, wales, uk",
-  "source": "english374.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_wls_male_1",
   "ref_short": "short/welsh_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Yes, they should they should be setting up around that time. They should be setting up around that time. So before the band starts, you should have the opportunity to"
  },
  "welsh_male_1": {
-  "ref": "welsh_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Welsh Man B",
   "locale": "en-GB",
   "gender": "male",
   "nat": "Welsh",
-  "birthplace": "albury, new south wales, australia",
-  "source": "english500.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_wls_male_3",
   "ref_short": "short/welsh_male_1.wav",
-  "text_short": "Please call Stella, ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Uh he uses a stroller, so it's not necessary really that um he's confined to a wheelchair"
  },
  "welsh_female_0": {
-  "ref": "welsh_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Welsh Woman A",
   "locale": "en-GB",
   "gender": "female",
   "nat": "Welsh",
-  "birthplace": "cardiff, wales, uk",
-  "source": "english417.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_gb_wls_female_2",
   "ref_short": "short/welsh_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Okay, so well since you flagged that, you know, you are concerned and you've had your uh blood tests back and your blood sugars are slightly higher, I I I I will explain that."
  },
  "australian_male_0": {
-  "ref": "australian_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Australian Man A",
   "locale": "en-AU",
   "gender": "male",
   "nat": "Australian",
-  "birthplace": "sydney, australia",
-  "source": "english148.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_au_male_3",
   "ref_short": "short/australian_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Or do you give it to in areas where you do not have ATP drives, do you give it to somebody else to transport and therefore"
  },
  "australian_male_1": {
-  "ref": "australian_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Australian Man B",
   "locale": "en-AU",
   "gender": "male",
   "nat": "Australian",
-  "birthplace": "albury, new south wales, australia",
-  "source": "english500.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_au_male_1",
   "ref_short": "short/australian_male_1.wav",
-  "text_short": "Please call Stella, ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Yeah, not a problem at all. Well, if you uh were looking at joining just the UK"
  },
  "australian_female_0": {
-  "ref": "australian_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Australian Woman A",
   "locale": "en-AU",
   "gender": "female",
   "nat": "Australian",
-  "birthplace": "sydney, australia",
-  "source": "english364.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_au_female_1",
   "ref_short": "short/australian_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Lovely. Well look, you have a great rest of your day. Enjoy getting set up for that goal."
  },
  "australian_female_1": {
-  "ref": "australian_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Australian Woman B",
   "locale": "en-AU",
   "gender": "female",
   "nat": "Australian",
-  "birthplace": "sydney, australia",
-  "source": "english403.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_au_female_2",
   "ref_short": "short/australian_female_1.wav",
-  "text_short": "Please call Stella ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "Oh no, it's okay. I just get a bit nervous, Danielle, with this stuff. Like I just feel like I'm gonna do something wrong, but"
  },
  "new_zealand_male_0": {
   "ref": "new_zealand_male_0.wav",
@@ -396,88 +327,67 @@
   "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
  },
  "south_african_male_0": {
-  "ref": "south_african_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "South African Man A",
   "locale": "en-ZA",
   "gender": "male",
   "nat": "South African",
-  "birthplace": "nigel, south africa",
-  "source": "english42.mp3",
+  "source": "edinburghcstr/edacc EDACC-C43-A",
   "ref_short": "short/south_african_male_0.wav",
-  "text_short": "Please call Stella, ask her to bring these things with her from the store, six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "So here's our conversation. Um I was thinking we should talk about"
  },
  "south_african_male_1": {
-  "ref": "south_african_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "South African Man B",
   "locale": "en-ZA",
   "gender": "male",
   "nat": "South African",
-  "birthplace": "port elizabeth, south africa",
-  "source": "english130.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_za_male_4",
   "ref_short": "short/south_african_male_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "You can imagine, hey. I was actually in a minor accident and I didn't have it."
  },
  "south_african_female_0": {
-  "ref": "south_african_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "South African Woman A",
   "locale": "en-ZA",
   "gender": "female",
   "nat": "South African",
-  "birthplace": "cape town, south africa",
-  "source": "english271.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_za_female_6",
   "ref_short": "short/south_african_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Yes, please. Could you send it to the Clicks Pharmacy at Clearwater Mall? I will call them in about an hour to check if they've received it."
  },
  "indian_male_0": {
-  "ref": "indian_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Indian Man A",
   "locale": "en-IN",
   "gender": "male",
   "nat": "Indian",
-  "birthplace": "hyderabad, india",
-  "source": "hindi2.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_in_male_7",
   "ref_short": "short/indian_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "And once the nominee change is updated, you will receive a revised FDE receipt with the new nominee details."
  },
  "indian_male_1": {
-  "ref": "indian_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Indian Man B",
   "locale": "en-IN",
   "gender": "male",
   "nat": "Indian",
-  "birthplace": "durgapur, west bengal, india",
-  "source": "hindi9.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_in_male_2",
   "ref_short": "short/indian_male_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store, six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Now my premium is yes, now my premium is fifteen thousand. I want to add more five thousand."
  },
  "indian_female_0": {
-  "ref": "indian_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Indian Woman A",
   "locale": "en-IN",
   "gender": "female",
   "nat": "Indian",
-  "birthplace": "jaipur, india",
-  "source": "hindi13.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_in_female_5",
   "ref_short": "short/indian_female_0.wav",
-  "text_short": "Please call Stella, ask her to bring these things with her from the store."
+  "text_short": "Excellent. That is the spirit of the community rural development. Villagers come together, work on common resources, and share the benefit."
  },
  "indian_female_1": {
-  "ref": "indian_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Indian Woman B",
   "locale": "en-IN",
   "gender": "female",
   "nat": "Indian",
-  "birthplace": "bombay, india",
-  "source": "gujarati5.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_in_female_4",
   "ref_short": "short/indian_female_1.wav",
-  "text_short": "Please call Stella, ask her to bring these things with her from the store: six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Uh yeah, so that calls the delay in preparation and delivery. But still the order should have been hot. That's our response."
  },
  "german_male_0": {
   "ref": "german_male_0.wav",
@@ -504,16 +414,13 @@
   "text_short": "Please call Stella. Ask her to bring the things with her from the store. Six spoons of fresh snow peas,"
  },
  "german_female_0": {
-  "ref": "german_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "German Woman A",
   "locale": "en-GB",
   "gender": "female",
   "nat": "German",
-  "birthplace": "ingolstadt, germany",
-  "source": "german35.mp3",
+  "source": "edinburghcstr/edacc EDACC-C11-A",
   "ref_short": "short/german_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "I mean I I used to really like um"
  },
  "german_female_1": {
   "ref": "german_female_1.wav",
@@ -528,160 +435,103 @@
   "text_short": "Please call Estella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese and maybe a snack for her brother Bob."
  },
  "french_male_0": {
-  "ref": "french_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "French Man A",
   "locale": "en-GB",
   "gender": "male",
   "nat": "French",
-  "birthplace": "paris, france",
-  "source": "french49.mp3",
+  "source": "edinburghcstr/edacc EDACC-C18-A",
   "ref_short": "short/french_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store: six spoons of fresh snow peas,"
+  "text_short": "I love my you I love to watch Manchester United and um I think um they are the best team in the world."
  },
  "french_male_1": {
-  "ref": "french_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "French Man B",
   "locale": "en-GB",
   "gender": "male",
   "nat": "French",
-  "birthplace": "pezenas, france",
-  "source": "french39.mp3",
+  "source": "edinburghcstr/edacc EDACC-C18-B",
   "ref_short": "short/french_male_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "Yeah, Picky Blender have heard a lot about the movie for um I think it would be an interesting movie, but I'll just have to see it one day."
  },
  "french_female_0": {
-  "ref": "french_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "French Woman A",
   "locale": "en-GB",
   "gender": "female",
   "nat": "French",
-  "birthplace": "paris, france",
-  "source": "french14.mp3",
+  "source": "edinburghcstr/edacc EDACC-C27-A",
   "ref_short": "short/french_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas,"
- },
- "french_female_1": {
-  "ref": "french_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
-  "name": "French Woman B",
-  "locale": "en-GB",
-  "gender": "female",
-  "nat": "French",
-  "birthplace": "paris, france",
-  "source": "french62.mp3",
-  "ref_short": "short/french_female_1.wav",
-  "text_short": "Please call Stella ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "Yeah, I I'm also working and actually I am also working from home. That's why I was asking you like"
  },
  "spanish_male_0": {
-  "ref": "spanish_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Spanish Man A",
   "locale": "en-GB",
   "gender": "male",
   "nat": "Spanish",
-  "birthplace": "zaragoza, spain",
-  "source": "spanish74.mp3",
+  "source": "edinburghcstr/edacc EDACC-C21-A",
   "ref_short": "short/spanish_male_0.wav",
-  "text_short": "Please call Stella. Ask her to print these things with her from the store. Six spoons of fresh no peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "I'm just making it fun because you said also it's good to interrupt each other and put like"
  },
  "spanish_male_1": {
-  "ref": "spanish_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Spanish Man B",
   "locale": "en-GB",
   "gender": "male",
   "nat": "Spanish",
-  "birthplace": "madrid, spain",
-  "source": "spanish117.mp3",
+  "source": "edinburghcstr/edacc EDACC-C26-B",
   "ref_short": "short/spanish_male_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Yeah, I used to have a BCR and I remember that I could watch that movie several times a week."
  },
  "spanish_female_0": {
-  "ref": "spanish_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Spanish Woman A",
   "locale": "en-GB",
   "gender": "female",
   "nat": "Spanish",
-  "birthplace": "jerez de la frontera, spain",
-  "source": "spanish105.mp3",
+  "source": "edinburghcstr/edacc EDACC-C23-A",
   "ref_short": "short/spanish_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "Yeah, I'm the only brunette, but my two of my flatmates are slightly blonde. So I know that all of those heroes are in my"
  },
  "spanish_female_1": {
-  "ref": "spanish_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Spanish Woman B",
   "locale": "en-GB",
   "gender": "female",
   "nat": "Spanish",
-  "birthplace": "madrid, spain",
-  "source": "spanish119.mp3",
+  "source": "edinburghcstr/edacc EDACC-C04-A",
   "ref_short": "short/spanish_female_1.wav",
-  "text_short": "Please call Stella, ask her to bring these things with her from the store, six spoons of fresh snow peas,"
+  "text_short": "Oh I have some of some people that said like no I kinda join teams. I don't know how that works. Like literally you just have to click."
  },
  "italian_male_0": {
-  "ref": "italian_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Italian Man A",
   "locale": "en-GB",
   "gender": "male",
   "nat": "Italian",
-  "birthplace": "mantua, italy",
-  "source": "italian16.mp3",
+  "source": "edinburghcstr/edacc EDACC-C01-A",
   "ref_short": "short/italian_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store."
- },
- "italian_male_1": {
-  "ref": "italian_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
-  "name": "Italian Man B",
-  "locale": "en-GB",
-  "gender": "male",
-  "nat": "Italian",
-  "birthplace": "trento, italy",
-  "source": "italian21.mp3",
-  "ref_short": "short/italian_male_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "So uh what what's the food like actually? I know that, you know, sort of the most famous food in Japan is sushi, but I think they actually have a lot of other things that"
  },
  "italian_female_0": {
-  "ref": "italian_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Italian Woman A",
   "locale": "en-GB",
   "gender": "female",
   "nat": "Italian",
-  "birthplace": "cremona, italy",
-  "source": "italian4.mp3",
+  "source": "edinburghcstr/edacc EDACC-C01-B",
   "ref_short": "short/italian_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fries no peas, five thick slabs of blue cheese, and maybe a snack for Brother Bob."
+  "text_short": "I think sushi and sashimi are just a cliche, but uh Japanese don't spend"
  },
  "italian_female_1": {
-  "ref": "italian_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Italian Woman B",
   "locale": "en-GB",
   "gender": "female",
   "nat": "Italian",
-  "birthplace": "milan, italy",
-  "source": "italian27.mp3",
+  "source": "edinburghcstr/edacc EDACC-C44-B",
   "ref_short": "short/italian_female_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store."
+  "text_short": "Yeah, you know, uh when the two uh two sisters are"
  },
  "dutch_male_0": {
-  "ref": "dutch_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Dutch Man A",
   "locale": "en-GB",
   "gender": "male",
   "nat": "Dutch",
-  "birthplace": "nunspeet, netherlands",
-  "source": "dutch15.mp3",
+  "source": "edinburghcstr/edacc EDACC-C13-B",
   "ref_short": "short/dutch_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for brother Bob."
+  "text_short": "Not really. So I think it would be nice if he actually won fair and uh real this year and then afterwards uh"
  },
  "dutch_male_1": {
   "ref": "dutch_male_1.wav",
@@ -768,16 +618,13 @@
   "text_short": "Please call Stella. Ask her to bring these things with her from the store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
  },
  "brazilian_male_0": {
-  "ref": "brazilian_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Brazilian Man A",
   "locale": "en-US",
   "gender": "male",
   "nat": "Brazilian",
-  "birthplace": "vitoria, brazil",
-  "source": "portuguese29.mp3",
+  "source": "edinburghcstr/edacc EDACC-C55-B",
   "ref_short": "short/brazilian_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Yeah, necessary for the time. I I think I need to chill a little bit. I am already three years here and no holidays in those times, so"
  },
  "brazilian_male_1": {
   "ref": "brazilian_male_1.wav",
@@ -816,76 +663,58 @@
   "text_short": "Please call Estella, ask her to bring the things with her from their store six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
  },
  "mexican_male_0": {
-  "ref": "mexican_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Mexican Man A",
   "locale": "en-US",
   "gender": "male",
   "nat": "Mexican",
-  "birthplace": "mexico city, mexico",
-  "source": "spanish162.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_mx_male_3",
   "ref_short": "short/mexican_male_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things from the store. Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob."
+  "text_short": "Absolutely. For the sustainable transition grant you'll need to show then at least fifty percent of your land and it will be managed on the organic methods within the next"
  },
  "mexican_male_1": {
-  "ref": "mexican_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Mexican Man B",
   "locale": "en-US",
   "gender": "male",
   "nat": "Mexican",
-  "birthplace": "veracruz, mexico",
-  "source": "spanish98.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_mx_male_4",
   "ref_short": "short/mexican_male_1.wav",
-  "text_short": "Please call Stella ask her to bring these things with her from the store,"
+  "text_short": "Hello, bo good afternoon. I need assistance with uh extinging reservation. My name is Gerardo Rodriguez."
  },
  "mexican_female_0": {
-  "ref": "mexican_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Mexican Woman A",
   "locale": "en-US",
   "gender": "female",
   "nat": "Mexican",
-  "birthplace": "florencia, zacatecas, mexico",
-  "source": "spanish144.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_mx_female_5",
   "ref_short": "short/mexican_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store,"
+  "text_short": "Uh hello Alejandro. This is Daniela Cross from Puebla. I would like to set up an automatic monthly transfer from a chicken account to a new savings account that"
  },
  "mexican_female_1": {
-  "ref": "mexican_female_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Mexican Woman B",
   "locale": "en-US",
   "gender": "female",
   "nat": "Mexican",
-  "birthplace": "florencia, zacatecas, mexico",
-  "source": "spanish145.mp3",
+  "source": "apptek-com/apptek_callcenter_dialogues speaker_en_mx_female_1",
   "ref_short": "short/mexican_female_1.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store."
+  "text_short": "Okay, then I'll send uh that to your Gmail. It should arrive within a minute or two. Wait."
  },
  "arab_male_0": {
-  "ref": "arab_male_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Arab Man A",
   "locale": "en-US",
   "gender": "male",
   "nat": "Arab",
-  "birthplace": "jiddah, saudi arabia",
-  "source": "arabic36.mp3",
+  "source": "edinburghcstr/edacc EDACC-C40-B",
   "ref_short": "short/arab_male_0.wav",
-  "text_short": "The Blease calls Taylor, asks her to bring the things with her from the store."
+  "text_short": "Yeah, just farming minions and so on. You never see them during the game until like"
  },
  "arab_male_1": {
-  "ref": "arab_male_1.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Arab Man B",
   "locale": "en-US",
   "gender": "male",
   "nat": "Arab",
-  "birthplace": "jiddah, saudi arabia",
-  "source": "arabic50.mp3",
+  "source": "edinburghcstr/edacc EDACC-C40-A",
   "ref_short": "short/arab_male_1.wav",
-  "text_short": "Please call Estella, ask her to bring these things with her from the store."
+  "text_short": "Yeah, even our busy time, we used to skip things to play the game and"
  },
  "arab_female_0": {
   "ref": "arab_female_0.wav",
@@ -936,16 +765,13 @@
   "text_short": "Please call Sir Stella ask her to bring these things with her from the store."
  },
  "japanese_female_0": {
-  "ref": "japanese_female_0.wav",
-  "text": "Please call Stella. Ask her to bring these things with her from the store: Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob. We also need a small plastic snake and a big toy frog for the kids. She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
   "name": "Japanese Woman A",
   "locale": "en-US",
   "gender": "female",
   "nat": "Japanese",
-  "birthplace": "akashi, japan",
-  "source": "japanese14.mp3",
+  "source": "edinburghcstr/edacc EDACC-C14-B",
   "ref_short": "short/japanese_female_0.wav",
-  "text_short": "Please call Stella. Ask her to bring these things with her from the store. Six spoons of fresh snow peas,"
+  "text_short": "Because of my you know, the h entire Covet things my brain is"
  },
  "japanese_female_1": {
   "ref": "japanese_female_1.wav",
